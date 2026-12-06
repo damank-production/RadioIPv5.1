@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RGR COMMUNITY // RF-IP GATEWAY (USB FT232 RTS)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MQTT.js untuk Komunikasi Real-Time Antar-Perangkat (WSS) -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        chassis: '#080C14',
+                        panel: '#101726',
+                        lcd: '#050A12',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #080C14;
+            color: #F3F4F6;
+        }
+        .lcd-grid {
+            background-image:
+                linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1F2937;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38BDF8;
+            cursor: pointer;
+            border: 2px solid #0F172A;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #080C14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full"></div>
+
+    <!-- HEADER UTAMA GATEWAY -->
+    <header class="bg-panel/95 backdrop-blur-md border-b border-gray-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-extrabold text-sm sm:text-base tracking-wide text-white">RGR COMMUNITY <span class="text-amber-400 font-mono text-xs">// RF-IP GATEWAY</span></h1>
+                        <span id="net-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> MENGHUBUNGKAN...
+                        </span>
+                        <span id="ftdi-top-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-gray-800 text-gray-400 border border-gray-700">
+                            <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> USB FT232: TERPUTUS
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-gray-400">Jembatan Otomatis HT Analog (USB FT232 RTS + Audio Soundcard) &harr; Aplikasi Web / Android</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="toggleWiringModal(true)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-amber-300 border border-amber-500/40 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                    </svg>
+                    <span>Skema Kabel &amp; FT232</span>
+                </button>
+
+                <button id="btn-start-gateway" onclick="toggleGatewayMaster()" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-md">
+                    <span id="gateway-power-dot" class="w-2 h-2 rounded-full bg-white"></span>
+                    <span id="gateway-power-label">Aktifkan Audio Gateway</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-5 flex flex-col gap-4">
+
+        <!-- BAGIAN 1: DIAGRAM ALUR SINYAL LIVE (INTERAKTIF 2 ARAH) -->
+        <section class="bg-panel border border-gray-800 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-300">Diagram Alur Sinyal Gateway Real-Time (2 Arah)</h2>
+                    <p class="text-[11px] text-gray-500">Indikator menyala otomatis mengikuti arah lalu lintas suara antara HT Analog dan User Internet</p>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-mono">
+                    <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> UPLINK: HT &rarr; WEB</span>
+                    <span class="flex items-center gap-1.5 text-red-400"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> DOWNLINK: WEB &rarr; HT (RTS)</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <!-- JALUR 1: UPLINK (SPEAKER HT -> MIC KOMPUTER -> INTERNET/HP) -->
+                <div id="flow-card-uplink" class="bg-chassis border border-gray-800 rounded-xl p-3 transition-all duration-150">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">1. Jalur Uplink (HT Analog &rarr; User Web/HP)</span>
+                        <span id="uplink-status-pill" class="px-2 py-0.5 rounded text-[10px] font-mono bg-gray-900 text-gray-400 border border-gray-700">STANDBY</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 items-center text-center text-[10px] font-mono">
+                        <div id="node-ht-spk" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">SPK HT</div>
+                            <div class="text-[9px] text-gray-500">Audio Keluar</div>
+                        </div>
+                        <div id="node-pc-mic" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">MIC PC</div>
+                            <div class="text-[9px] text-gray-500">+ Attenuator</div>
+                        </div>
+                        <div id="node-vox-det" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">VOX / CTS</div>
+                            <div class="text-[9px] text-gray-500">Deteksi Suara</div>
+                        </div>
+                        <div id="node-web-tx" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">KE USER HP</div>
+                            <div class="text-[9px] text-gray-500">Kirim Internet</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- JALUR 2: DOWNLINK (INTERNET/HP -> FT232 RTS + SPK PC -> MIC HT) -->
+                <div id="flow-card-downlink" class="bg-chassis border border-gray-800 rounded-xl p-3 transition-all duration-150">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-red-400 uppercase tracking-wider">2. Jalur Downlink (User Web/HP &rarr; HT Analog)</span>
+                        <span id="downlink-status-pill" class="px-2 py-0.5 rounded text-[10px] font-mono bg-gray-900 text-gray-400 border border-gray-700">STANDBY</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 items-center text-center text-[10px] font-mono">
+                        <div id="node-web-rx" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">USER PTT</div>
+                            <div class="text-[9px] text-gray-500">Suara Masuk</div>
+                        </div>
+                        <div id="node-ftdi-rts" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">FT232 RTS</div>
+                            <div class="text-[9px] text-gray-500">Trigger PTT</div>
+                        </div>
+                        <div id="node-pc-spk" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">SPK PC</div>
+                            <div class="text-[9px] text-gray-500">+ Attenuator</div>
+                        </div>
+                        <div id="node-ht-mic" class="p-2 rounded-lg bg-panel border border-gray-800">
+                            <div class="font-bold text-gray-200">MIC HT</div>
+                            <div class="text-[9px] text-gray-500">Pancaran RF</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BAGIAN 2: PANEL KONTROL 3 KOLOM -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- KOLOM KIRI (4 Kolom): KONFIGURASI USB FT232 & TIMING PTT HT -->
+            <section class="lg:col-span-4 bg-panel border border-gray-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5">
+                <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">1. Kontrol USB FT232 (Hardware PTT)</h2>
+                        <p class="text-[11px] text-gray-500">Pengaturan pin RTS &amp; pewaktuan relay/optocoupler HT</p>
+                    </div>
+                    <span id="ftdi-card-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-800 text-gray-400 border border-gray-700">OFFLINE</span>
+                </div>
+
+                <!-- Tombol Koneksi FT232 -->
+                <div class="bg-chassis border border-amber-500/30 rounded-xl p-3 flex flex-col gap-2.5">
+                    <div class="flex items-center gap-2">
+                        <button id="btn-ftdi-connect" onclick="toggleFtdiConnection()" class="flex-1 py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-extrabold text-xs transition shadow-md">
+                            Hubungkan USB FT232
+                        </button>
+                        <button id="btn-ftdi-test" onclick="testFtdiAndTone()" class="py-2 px-3 rounded-lg bg-panel border border-gray-700 text-gray-300 hover:border-amber-400 text-xs font-mono font-bold transition" title="Aktifkan RTS + kirim nada 1kHz selama 2 detik untuk kalibrasi volume ke Mic HT">
+                            Tes PTT + Tone
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-[11px] font-mono bg-panel p-2 rounded-lg border border-gray-800">
+                        <div>
+                            <span class="text-gray-500 block text-[9px]">PIN RTS (PTT OUT)</span>
+                            <span id="pin-rts-state" class="font-bold text-gray-400">IDLE (0V)</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-500 block text-[9px]">PIN CTS (COS/SQL IN)</span>
+                            <span id="pin-cts-state" class="font-bold text-gray-400">IDLE</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parameter Polaritas & Mode Trigger -->
+                <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-3 text-xs">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Polaritas Pin RTS (Rangkaian PTT)</label>
+                        <select id="ftdi-polarity" onchange="updateGatewayConfig()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-amber-400">
+                            <option value="normal">Active High (RTS = ON saat TX HT — Optocoupler/NPN)</option>
+                            <option value="inverted">Active Low (RTS = OFF/0V saat TX HT)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Metode Deteksi Sinyal dari HT Analog (Uplink)</label>
+                        <select id="uplink-trigger-mode" onchange="updateGatewayConfig()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-emerald-400">
+                            <option value="vox">Otomatis VOX (Dari Audio Speaker HT &rarr; Mic PC)</option>
+                            <option value="cts">Hardware COS/SQL (Dari Pin CTS FT232)</option>
+                            <option value="hybrid">Hybrid (Pin CTS FT232 atau VOX Audio)</option>
+                        </select>
+                    </div>
+
+                    <!-- Timing Pre-Delay, Hang-Time & Guard -->
+                    <div class="pt-2 border-t border-gray-800 flex flex-col gap-2.5">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-gray-300">PTT Pre-Delay (Jeda Sebelum Suara)</span>
+                                <span id="val-pre-delay" class="font-mono text-amber-400 font-bold">150 ms</span>
+                            </div>
+                            <input type="range" id="slider-pre-delay" min="0" max="500" step="10" value="150" oninput="updateGatewayConfig()" class="w-full">
+                            <p class="text-[10px] text-gray-500 mt-0.5">Memberi waktu HT membuka pemancar sebelum kata pertama dikirim.</p>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-gray-300">PTT Hang-Time (Tahan Lepas RTS)</span>
+                                <span id="val-hang-time" class="font-mono text-amber-400 font-bold">350 ms</span>
+                            </div>
+                            <input type="range" id="slider-hang-time" min="0" max="1500" step="50" value="350" oninput="updateGatewayConfig()" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-gray-300">Anti-Loop Guard (Kunci VOX Pasca-TX)</span>
+                                <span id="val-guard-time" class="font-mono text-sky-400 font-bold">600 ms</span>
+                            </div>
+                            <input type="range" id="slider-guard-time" min="200" max="1500" step="50" value="600" oninput="updateGatewayConfig()" class="w-full">
+                            <p class="text-[10px] text-gray-500 mt-0.5">Mencegah desis squelch HT memicu balik VOX saat RTS dilepas.</p>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-gray-300 text-[11px]">Batas Waktu Pancar HT (TOT Safety)</span>
+                            <select id="select-tot-limit" onchange="updateGatewayConfig()" class="bg-panel border border-gray-700 rounded-lg px-2 py-1 text-[11px] font-mono text-gray-200">
+                                <option value="60">60 Detik</option>
+                                <option value="120" selected>120 Detik</option>
+                                <option value="180">180 Detik</option>
+                                <option value="0">Nonaktif</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KOLOM TENGAH (4 Kolom): MONITOR LCD GATEWAY & KANAL RGR -->
+            <section class="lg:col-span-4 bg-panel border border-gray-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5">
+                <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">2. Konsol Monitor Gateway</h2>
+                        <p class="text-[11px] text-gray-500">Saluran jembatan RGR Community &amp; status trafik</p>
+                    </div>
+                    <span id="gw-online-peers" class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-emerald-400">1 UNIT</span>
+                </div>
+
+                <!-- Pilihan Grup & Room -->
+                <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-mono text-gray-400 mb-1">KODE GRUP</label>
+                            <div class="flex gap-1">
+                                <input type="text" id="network-code-input" value="RGR-COMMUNITY-01" class="w-full min-w-0 bg-panel border border-gray-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-emerald-400 uppercase">
+                                <button onclick="applyNetworkCode()" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">OK</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-mono text-gray-400 mb-1">ROOM GATEWAY</label>
+                            <select id="room-select" onchange="selectRoom(this.value)" class="w-full bg-panel border border-gray-700 rounded-lg px-2 py-1 text-xs font-bold text-white">
+                                <option value="lobby-utama">LOBBY UTAMA (156.450 Khz)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-mono text-gray-400 mb-1">CALLER ID GATEWAY (TERLIHAT DI HP USER)</label>
+                        <input type="text" id="gateway-caller-id" value="GATEWAY-HT-01" maxlength="20" onchange="saveGatewayCallerId()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-amber-300 uppercase">
+                    </div>
+                </div>
+
+                <!-- Pilihan Kualitas Audio & Anti-Putus -->
+                <div class="bg-chassis border border-sky-500/35 rounded-xl p-3 flex flex-col gap-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-sky-300 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                            Pilihan Kualitas Suara
+                        </span>
+                        <span id="gw-quality-telemetry" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                            STABIL &bull; 24 kbps
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button type="button" id="qbtn-ultra" onclick="setQualityPreset('ultra')" class="q-preset-btn py-1.5 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 hover:text-white text-[10px] font-semibold text-center transition">
+                            Anti-Putus<br><span class="font-mono text-[9px] text-amber-400">16 kbps</span>
+                        </button>
+                        <button type="button" id="qbtn-stabil" onclick="setQualityPreset('stabil')" class="q-preset-btn py-1.5 px-1 rounded-lg border border-sky-500 bg-sky-500/20 text-sky-200 text-[10px] font-semibold text-center transition">
+                            Stabil<br><span class="font-mono text-[9px] text-emerald-400">24 kbps</span>
+                        </button>
+                        <button type="button" id="qbtn-jernih" onclick="setQualityPreset('jernih')" class="q-preset-btn py-1.5 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 hover:text-white text-[10px] font-semibold text-center transition">
+                            Jernih<br><span class="font-mono text-[9px] text-sky-400">32 kbps</span>
+                        </button>
+                        <button type="button" id="qbtn-hd" onclick="setQualityPreset('hd')" class="q-preset-btn py-1.5 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 hover:text-white text-[10px] font-semibold text-center transition">
+                            HD WiFi<br><span class="font-mono text-[9px] text-purple-400">64 kbps</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1 border-t border-gray-800/80 text-[10px]">
+                        <span id="gw-net-stats" class="font-mono text-gray-400">Jitter: 0 ms | Hilang: 0 pkt</span>
+                        <label class="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer">
+                            <input type="checkbox" id="opt-gw-auto-quality" checked onchange="updateGatewayConfig()" class="w-3.5 h-3.5 accent-sky-500 rounded">
+                            <span>Auto-Adaptif</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- LCD Status Gateway -->
+                <div class="bg-lcd lcd-grid border-2 border-gray-800 rounded-2xl p-3.5 flex flex-col gap-3">
+                    <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+                        <div>
+                            <span class="text-[10px] font-mono text-gray-400 block">STATUS OPERASI GATEWAY</span>
+                            <span id="gw-lcd-status" class="text-base font-extrabold tracking-wide text-emerald-400">STANDBY MONITOR</span>
+                        </div>
+                        <span id="gw-lcd-timer" class="font-mono text-sm font-bold text-gray-400 bg-gray-900 px-2.5 py-1 rounded-lg border border-gray-800">00:00</span>
+                    </div>
+
+                    <!-- Meter Audio Masuk dari HT (Speaker HT -> Mic PC) -->
+                    <div>
+                        <div class="flex justify-between items-center text-[11px] font-mono mb-1">
+                            <span class="text-emerald-400 font-bold">IN: SPEAKER HT &rarr; MIC PC</span>
+                            <span id="ht-in-db" class="text-gray-400">-60 dB</span>
+                        </div>
+                        <div class="relative h-4 bg-gray-950 rounded-md border border-gray-800 overflow-hidden p-0.5">
+                            <div id="bar-ht-in" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 rounded-sm transition-all duration-75" style="width: 0%;"></div>
+                            <!-- Garis Penanda Ambang VOX -->
+                            <div id="vox-threshold-marker" class="absolute top-0 bottom-0 w-0.5 bg-amber-300 shadow-[0_0_6px_#FCD34D]" style="left: 35%;" title="Ambang Trigger VOX"></div>
+                        </div>
+                    </div>
+
+                    <!-- Meter Audio Keluar ke HT (Web -> Spk PC -> Mic HT) -->
+                    <div>
+                        <div class="flex justify-between items-center text-[11px] font-mono mb-1">
+                            <span class="text-red-400 font-bold">OUT: WEB &rarr; MIC HT (RTS)</span>
+                            <span id="ht-out-db" class="text-gray-400">-60 dB</span>
+                        </div>
+                        <div class="h-4 bg-gray-950 rounded-md border border-gray-800 overflow-hidden p-0.5">
+                            <div id="bar-ht-out" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-red-500 rounded-sm transition-all duration-75" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Override Manual Darurat -->
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button id="btn-manual-ptt" onmousedown="manualForceDownlink(true)" onmouseup="manualForceDownlink(false)" onmouseleave="manualForceDownlink(false)" class="py-2 px-2 rounded-xl bg-gray-900 hover:bg-red-950/60 border border-gray-700 hover:border-red-500/60 text-[11px] font-bold text-gray-200 transition">
+                            Tahan PTT ke HT
+                        </button>
+                        <button onclick="emergencyReleaseAll()" class="py-2 px-2 rounded-xl bg-gray-900 hover:bg-amber-950/60 border border-gray-700 hover:border-amber-500/60 text-[11px] font-bold text-amber-300 transition">
+                            Reset / Lepas PTT
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Log Aktivitas Gateway -->
+                <div class="bg-chassis border border-gray-800 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Log Trafik Gateway</span>
+                        <button onclick="clearGatewayLogs()" class="text-[10px] text-gray-500 hover:text-gray-300">Hapus Log</button>
+                    </div>
+                    <div id="gateway-log" class="h-32 overflow-y-auto flex flex-col gap-1 font-mono text-[10px]">
+                        <div class="text-gray-500 italic">Klik "Aktifkan Audio Gateway" lalu "Hubungkan USB FT232"...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KOLOM KANAN (4 Kolom): KALIBRASI SOUNDCARD (SPEAKER HT <-> MIC PC) -->
+            <section class="lg:col-span-4 bg-panel border border-gray-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5">
+                <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">3. Jalur Audio Soundcard &amp; HT</h2>
+                        <p class="text-[11px] text-gray-500">Kalibrasi level Speaker HT &harr; Mic PC</p>
+                    </div>
+                    <button onclick="refreshSoundcardDevices()" class="text-[11px] text-sky-400 hover:underline font-medium">Refresh USB Audio</button>
+                </div>
+
+                <!-- A. JALUR MASUK DARI SPEAKER HT KE MIC KOMPUTER -->
+                <div class="bg-chassis border border-emerald-500/30 rounded-xl p-3 flex flex-col gap-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-emerald-300">A. Speaker HT &rarr; Mic Komputer</span>
+                        <span class="text-[10px] font-mono text-gray-400">UPLINK</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 mb-1">Perangkat Input (Mic / Line-In dari Speaker HT)</label>
+                        <select id="select-input-device" onchange="restartAudioEngine()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200">
+                            <option value="default">Default Microphone / USB Soundcard</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-gray-300">Sensitivitas Mic PC (Input Gain)</span>
+                            <span id="val-in-gain" class="font-mono text-emerald-400 font-bold">100%</span>
+                        </div>
+                        <input type="range" id="slider-in-gain" min="10" max="200" value="100" oninput="updateGatewayConfig()" class="w-full">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-gray-300">Ambang Trigger VOX (Squelch Buka)</span>
+                            <span id="val-vox-thresh" class="font-mono text-amber-400 font-bold">-38 dB</span>
+                        </div>
+                        <input type="range" id="slider-vox-thresh" min="-58" max="-10" value="-38" oninput="updateGatewayConfig()" class="w-full">
+                        <p class="text-[10px] text-gray-500 mt-0.5">Atur garis kuning tepat di atas noise dasar saat HT diam.</p>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-gray-300">VOX Hang-Time (Tahan Kirim ke Web)</span>
+                            <span id="val-vox-hang" class="font-mono text-emerald-400 font-bold">750 ms</span>
+                        </div>
+                        <input type="range" id="slider-vox-hang" min="250" max="2000" step="50" value="750" oninput="updateGatewayConfig()" class="w-full">
+                    </div>
+                </div>
+
+                <!-- B. JALUR KELUAR DARI SPEAKER KOMPUTER KE MIC HT -->
+                <div class="bg-chassis border border-red-500/30 rounded-xl p-3 flex flex-col gap-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-red-300">B. Speaker Komputer &rarr; Mic HT</span>
+                        <span class="text-[10px] font-mono text-gray-400">DOWNLINK</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 mb-1">Perangkat Output (Speaker / USB Audio ke Mic HT)</label>
+                        <select id="select-output-device" onchange="changeOutputSink()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200">
+                            <option value="default">Default Speaker / USB Soundcard</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-gray-300">Level Audio Keluar ke Mic HT</span>
+                            <span id="val-out-vol" class="font-mono text-red-400 font-bold">45%</span>
+                        </div>
+                        <input type="range" id="slider-out-vol" min="0" max="120" value="45" oninput="updateGatewayConfig()" class="w-full">
+                        <p class="text-[10px] text-gray-500 mt-0.5">Jaga di 30%–60% agar modulasi HT tidak over/pecah.</p>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-gray-300">Jitter Buffer Internet (Anti-Putus)</span>
+                            <span id="val-jitter-buf" class="font-mono text-sky-400 font-bold">340 ms</span>
+                        </div>
+                        <input type="range" id="slider-jitter-buf" min="140" max="750" step="20" value="340" oninput="updateGatewayConfig()" class="w-full">
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1 border-t border-gray-800">
+                        <span class="text-gray-300 text-[11px]">Kirim Roger Beep ke HT di Akhir Bicara</span>
+                        <input type="checkbox" id="opt-gw-roger" checked onchange="updateGatewayConfig()" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- MODAL SKEMA PERKABELAN & RANGKAIAN USB FT232 <-> HT ANALOG -->
+    <div id="wiring-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
+        <div class="bg-panel border border-gray-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-white">Skema Perkabelan Lengkap: USB FT232 + Audio Soundcard &harr; HT Analog</h3>
+                    <p class="text-xs text-gray-400">Rangkaian antarmuka aman agar tidak merusak port USB FT232 maupun input Mic HT</p>
+                </div>
+                <button onclick="toggleWiringModal(false)" class="px-3 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-200">Tutup</button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4 text-xs">
+                <!-- DIAGRAM SVG SKEMATIK -->
+                <div class="bg-lcd border border-gray-800 rounded-xl p-3 overflow-x-auto">
+                    <svg viewBox="0 0 860 320" class="w-full min-w-[680px] h-auto font-mono">
+                        <!-- BLOK KOMPUTER / USB -->
+                        <rect x="20" y="25" width="220" height="270" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/>
+                        <text x="130" y="50" fill="#38BDF8" font-size="13" font-weight="bold" text-anchor="middle">KOMPUTER GATEWAY</text>
+
+                        <!-- Sub-blok USB FT232 -->
+                        <rect x="35" y="68" width="190" height="82" rx="8" fill="#1E293B" stroke="#F59E0B" stroke-width="1.5"/>
+                        <text x="130" y="88" fill="#FBBF24" font-size="11" font-weight="bold" text-anchor="middle">MODUL USB FT232RL</text>
+                        <text x="215" y="112" fill="#F87171" font-size="11" text-anchor="end">Pin RTS (Trigger PTT) &bull;</text>
+                        <text x="215" y="135" fill="#94A3B8" font-size="11" text-anchor="end">Pin GND (Ground) &bull;</text>
+
+                        <!-- Sub-blok Soundcard PC -->
+                        <rect x="35" y="168" width="190" height="110" rx="8" fill="#1E293B" stroke="#10B981" stroke-width="1.5"/>
+                        <text x="130" y="188" fill="#34D399" font-size="11" font-weight="bold" text-anchor="middle">SOUNDCARD / USB AUDIO</text>
+                        <text x="215" y="216" fill="#38BDF8" font-size="11" text-anchor="end">Speaker Out (Hijau) &bull;</text>
+                        <text x="215" y="242" fill="#34D399" font-size="11" text-anchor="end">Mic In (Merah) &bull;</text>
+                        <text x="215" y="266" fill="#94A3B8" font-size="11" text-anchor="end">Audio GND &bull;</text>
+
+                        <!-- BLOK TENGAH: RANGKAIAN INTERFACE / ATTENUATOR -->
+                        <rect x="300" y="25" width="260" height="270" rx="12" fill="#0F172A" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5,4"/>
+                        <text x="430" y="50" fill="#CBD5E1" font-size="12" font-weight="bold" text-anchor="middle">RANGKAIAN ANTARMUKA</text>
+
+                        <!-- Rangkaian Optocoupler PTT -->
+                        <rect x="320" y="68" width="220" height="82" rx="8" fill="#1E293B" stroke="#F87171" stroke-width="1.5"/>
+                        <text x="430" y="87" fill="#FCA5A5" font-size="10" font-weight="bold" text-anchor="middle">DRIVER PTT (OPTOCOUPLER PC817)</text>
+                        <text x="430" y="108" fill="#E2E8F0" font-size="10" text-anchor="middle">RTS &rarr; R 1k&Omega; &rarr; Pin 1 (+) PC817</text>
+                        <text x="430" y="125" fill="#E2E8F0" font-size="10" text-anchor="middle">GND FT232 &rarr; Pin 2 (-) PC817</text>
+                        <text x="430" y="142" fill="#FBBF24" font-size="10" text-anchor="middle">Pin 4 &amp; 3 PC817 &rarr; Saklar PTT HT</text>
+
+                        <!-- Rangkaian Attenuator Audio -->
+                        <rect x="320" y="168" width="220" height="110" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+                        <text x="430" y="187" fill="#7DD3FC" font-size="10" font-weight="bold" text-anchor="middle">PEREDAM LEVEL AUDIO (ATTENUATOR)</text>
+                        <text x="430" y="210" fill="#E2E8F0" font-size="10" text-anchor="middle">Spk PC &rarr; R 10k&Omega; + C 1&mu;F &rarr; Mic HT</text>
+                        <text x="430" y="226" fill="#94A3B8" font-size="9" text-anchor="middle">(Tambahkan R 470&Omega; ke GND di sisi Mic HT)</text>
+                        <text x="430" y="250" fill="#6EE7B7" font-size="10" text-anchor="middle">Spk HT &rarr; R 10k&Omega; + C 1&mu;F &rarr; Mic PC</text>
+                        <text x="430" y="266" fill="#94A3B8" font-size="9" text-anchor="middle">(Tambahkan R 1k&Omega; ke GND di sisi Mic PC)</text>
+
+                        <!-- BLOK KANAN: HT ANALOG -->
+                        <rect x="620" y="25" width="220" height="270" rx="12" fill="#0F172A" stroke="#F59E0B" stroke-width="2"/>
+                        <text x="730" y="50" fill="#FBBF24" font-size="13" font-weight="bold" text-anchor="middle">HT ANALOG (156.450 Khz)</text>
+
+                        <rect x="635" y="75" width="190" height="195" rx="8" fill="#1E293B" stroke="#94A3B8" stroke-width="1.5"/>
+                        <text x="730" y="96" fill="#FFFFFF" font-size="11" font-weight="bold" text-anchor="middle">JACK AUDIO / PTT HT</text>
+                        <text x="650" y="125" fill="#F87171" font-size="11">&bull; Jalur PTT HT (Short ke GND)</text>
+                        <text x="650" y="155" fill="#38BDF8" font-size="11">&bull; Mic In HT (Jack 2.5mm)</text>
+                        <text x="650" y="185" fill="#34D399" font-size="11">&bull; Speaker Out HT (Jack 3.5mm)</text>
+                        <text x="650" y="215" fill="#94A3B8" font-size="11">&bull; Ground HT (-)</text>
+                        <text x="730" y="252" fill="#FBBF24" font-size="9.5" text-anchor="middle">Contoh: Baofeng UV-5R / Alinco / Icom</text>
+
+                        <!-- GARIS PENGHUBUNG -->
+                        <line x1="225" y1="108" x2="320" y2="108" stroke="#F87171" stroke-width="2"/>
+                        <line x1="225" y1="132" x2="320" y2="132" stroke="#94A3B8" stroke-width="2"/>
+                        <line x1="540" y1="120" x2="635" y2="120" stroke="#F87171" stroke-width="2"/>
+
+                        <line x1="225" y1="212" x2="320" y2="212" stroke="#38BDF8" stroke-width="2"/>
+                        <line x1="540" y1="212" x2="635" y2="152" stroke="#38BDF8" stroke-width="2"/>
+
+                        <line x1="635" y1="182" x2="540" y2="246" stroke="#34D399" stroke-width="2"/>
+                        <line x1="320" y1="246" x2="225" y2="238" stroke="#34D399" stroke-width="2"/>
+                    </svg>
+                </div>
+
+                <!-- PENJELASAN 4 LANGKAH SINGKAT -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="bg-chassis border border-gray-800 rounded-xl p-3">
+                        <h4 class="font-bold text-amber-400 mb-1">1. Kenapa Wajib Pakai Optocoupler PC817 / Transistor?</h4>
+                        <p class="text-gray-300 leading-relaxed">Pin <strong>RTS</strong> pada USB FT232 mengeluarkan tegangan logika <strong>+3.3V / +5V</strong>, sedangkan tombol PTT pada HT Analog bekerja dengan cara <strong>menghubungkan pin PTT HT ke Ground HT</strong>. Gunakan Optocoupler <strong>PC817</strong> + resistor seri <strong>1 k&Omega;</strong> pada pin RTS FT232 agar ground komputer dan HT terisolasi sempurna (bebas dengung/hum).</p>
+                    </div>
+                    <div class="bg-chassis border border-gray-800 rounded-xl p-3">
+                        <h4 class="font-bold text-sky-400 mb-1">2. Peredam Audio Speaker PC &rarr; Mic HT</h4>
+                        <p class="text-gray-300 leading-relaxed">Sinyal keluar <strong>Speaker PC</strong> terlalu besar untuk lubang <strong>Mic HT</strong>. Pasang resistor seri <strong>10 k&Omega;</strong> + kapasitor <strong>1 &mu;F</strong> serta resistor <strong>470 &Omega;</strong> ke ground di sisi Mic HT agar modulasi di udara jernih dan tidak pecah.</p>
+                    </div>
+                    <div class="bg-chassis border border-gray-800 rounded-xl p-3">
+                        <h4 class="font-bold text-emerald-400 mb-1">3. Peredam Audio Speaker HT &rarr; Mic PC</h4>
+                        <p class="text-gray-300 leading-relaxed">Keluaran <strong>Speaker HT</strong> adalah sinyal berdaya tinggi. Gunakan pembagi tegangan <strong>10 k&Omega;</strong> seri + kapasitor <strong>1 &mu;F</strong> dan <strong>1 k&Omega;</strong> ke ground di sisi Mic PC agar kartu suara tidak overload.</p>
+                    </div>
+                    <div class="bg-chassis border border-gray-800 rounded-xl p-3">
+                        <h4 class="font-bold text-purple-400 mb-1">4. Pengaturan Anti-Loop (Anti-Mantul)</h4>
+                        <p class="text-gray-300 leading-relaxed">Saat PTT HT dilepas, desis <em>squelch tail</em> HT sering memicu balik VOX. Fitur <strong>Anti-Loop Guard (600 ms)</strong> mengunci deteksi VOX sesaat setelah RTS dilepas agar sinyal tidak berputar balik.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & KONFIGURASI GATEWAY RGR
+        // ==========================================
+        const myClientUid = 'gw_' + Math.random().toString(36).substring(2, 10);
+        const textEncoder = new TextEncoder();
+        const textDecoder = new TextDecoder();
+
+        const QUALITY_PRESETS = {
+            ultra:  { id: 4, label: 'ANTI-PUTUS • 16 kbps', sampleRate: 4000, type: 'adpcm', batchSamples: 1440, bufferMs: 460 },
+            stabil: { id: 1, label: 'STABIL • 24 kbps',     sampleRate: 6000, type: 'adpcm', batchSamples: 1800, bufferMs: 340 },
+            jernih: { id: 2, label: 'JERNIH • 32 kbps',     sampleRate: 8000, type: 'adpcm', batchSamples: 1920, bufferMs: 260 },
+            hd:     { id: 3, label: 'HD WIFI • 64 kbps',    sampleRate: 8000, type: 'ulaw',  batchSamples: 1600, bufferMs: 180 }
+        };
+
+        const state = {
+            networkCode: 'RGR-COMMUNITY-01',
+            activeRoomId: 'lobby-utama',
+            gatewayCallerId: 'GATEWAY-HT-01',
+            rooms: [
+                { id: 'lobby-utama', name: 'LOBBY UTAMA', freq: '156.450 Khz', tag: 'UMUM' }
+            ],
+            qualityPreset: 'stabil',
+            autoQualityAdapt: true,
+            audioMasterOn: false,
+            uplinkActive: false,     // HT Analog -> Web/HP
+            downlinkActive: false,   // Web/HP -> HT Analog (FT232 RTS)
+            manualForceTx: false,
+            lockoutUntilMs: 0,       // Anti-loop guard timestamp
+            onlinePeers: {},
+            ftdi: {
+                connected: false,
+                port: null,
+                rtsActive: false,
+                ctsActive: false,
+                polarity: 'normal',
+                pollTimer: null
+            },
+            config: {
+                uplinkMode: 'vox',
+                preDelayMs: 150,
+                hangTimeMs: 350,
+                guardTimeMs: 600,
+                totLimitSec: 120,
+                inGain: 1.0,
+                voxThreshDb: -38,
+                voxHangMs: 750,
+                outVolume: 0.45,
+                jitterBufferMs: 340,
+                rogerToHt: true
+            }
+        };
+
+        // Web Audio Nodes
+        let audioCtx = null;
+        let micStream = null;
+        let micSource = null;
+        let inGainNode = null;
+        let inAnalyser = null;
+        let pcmProcessor = null;
+
+        let outMasterGain = null;
+        let outAnalyser = null;
+        let outMediaDest = null;
+        let outAudioEl = null;
+
+        // Streaming & Timers
+        let txAccumChunks = [];
+        let txAccumLength = 0;
+        let txSeqNumber = 0;
+        let voxHoldTimer = null;
+        let downlinkHangTimer = null;
+        let downlinkSafetyWatchdog = null;
+        let totSafetyTimer = null;
+        let lcdTimerInterval = null;
+        let activeStateStartMs = 0;
+
+        let rxNextPlayTime = 0;
+        let rxEndDelayTimeout = null;
+        let lastRxSeq = -1;
+        let lastRxPacketMs = 0;
+        let rxEstimatedJitterMs = 0;
+        let rxLostPackets = 0;
+        let lastDecodedSamples = null;
+        let mqttClient = null;
+        let mqttConnected = false;
+        let presenceInterval = null;
+
+        // ==========================================
+        // 2. INISIALISASI HALAMAN GATEWAY
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPersistedGatewaySettings();
+            updateVoxMarkerVisual();
+            setQualityPreset('stabil', true);
+            connectMqttNetwork();
+            startMeterAnimationLoop();
+
+            if (navigator.serial) {
+                navigator.serial.addEventListener('disconnect', (ev) => {
+                    if (state.ftdi.port && ev.target === state.ftdi.port) {
+                        handleFtdiDisconnected('Kabel USB FT232 terlepas!');
+                    }
+                });
+            }
+        });
+
+        function loadPersistedGatewaySettings() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlGroup = urlParams.get('group');
+            const savedGroup = urlGroup || localStorage.getItem('rgr_ptt_net_code_v2') || 'RGR-COMMUNITY-01';
+            state.networkCode = sanitizeNetworkCode(savedGroup);
+            document.getElementById('network-code-input').value = state.networkCode;
+
+            const savedGwId = localStorage.getItem('rgr_gw_caller_id_v2');
+            if (savedGwId) {
+                state.gatewayCallerId = savedGwId;
+                document.getElementById('gateway-caller-id').value = savedGwId;
+            }
+
+            try {
+                const rawRooms = localStorage.getItem('rgr_ptt_rooms_v2');
+                const parsed = rawRooms ? JSON.parse(rawRooms) : null;
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    state.rooms = parsed;
+                }
+            } catch (e) {}
+
+            renderGatewayRoomDropdown();
+        }
+
+        function sanitizeNetworkCode(code) {
+            return (code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'RGR-COMMUNITY-01';
+        }
+
+        function toggleWiringModal(open) {
+            const modal = document.getElementById('wiring-modal');
+            if (!modal) return;
+            if (open) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function saveGatewayCallerId() {
+            const input = document.getElementById('gateway-caller-id');
+            state.gatewayCallerId = (input.value || '').trim().toUpperCase() || 'GATEWAY-HT-01';
+            input.value = state.gatewayCallerId;
+            localStorage.setItem('rgr_gw_caller_id_v2', state.gatewayCallerId);
+            publishPresence();
+            showToast(`ID Gateway diubah: ${state.gatewayCallerId}`, 'info');
+        }
+
+        function updateGatewayConfig() {
+            state.ftdi.polarity = document.getElementById('ftdi-polarity').value;
+            state.config.uplinkMode = document.getElementById('uplink-trigger-mode').value;
+            state.config.preDelayMs = parseInt(document.getElementById('slider-pre-delay').value, 10);
+            state.config.hangTimeMs = parseInt(document.getElementById('slider-hang-time').value, 10);
+            state.config.guardTimeMs = parseInt(document.getElementById('slider-guard-time').value, 10);
+            state.config.totLimitSec = parseInt(document.getElementById('select-tot-limit').value, 10);
+
+            const inGainPct = parseInt(document.getElementById('slider-in-gain').value, 10);
+            state.config.inGain = inGainPct / 100;
+            state.config.voxThreshDb = parseInt(document.getElementById('slider-vox-thresh').value, 10);
+            state.config.voxHangMs = parseInt(document.getElementById('slider-vox-hang').value, 10);
+
+            const outVolPct = parseInt(document.getElementById('slider-out-vol').value, 10);
+            state.config.outVolume = outVolPct / 100;
+            state.config.jitterBufferMs = parseInt(document.getElementById('slider-jitter-buf').value, 10);
+            state.config.rogerToHt = document.getElementById('opt-gw-roger').checked;
+            const autoQ = document.getElementById('opt-gw-auto-quality');
+            state.autoQualityAdapt = autoQ ? autoQ.checked : true;
+
+            document.getElementById('val-pre-delay').textContent = `${state.config.preDelayMs} ms`;
+            document.getElementById('val-hang-time').textContent = `${state.config.hangTimeMs} ms`;
+            document.getElementById('val-guard-time').textContent = `${state.config.guardTimeMs} ms`;
+            document.getElementById('val-in-gain').textContent = `${inGainPct}%`;
+            document.getElementById('val-vox-thresh').textContent = `${state.config.voxThreshDb} dB`;
+            document.getElementById('val-vox-hang').textContent = `${state.config.voxHangMs} ms`;
+            document.getElementById('val-out-vol').textContent = `${outVolPct}%`;
+            document.getElementById('val-jitter-buf').textContent = `${state.config.jitterBufferMs} ms`;
+
+            if (inGainNode) inGainNode.gain.value = state.config.inGain;
+            if (outMasterGain) outMasterGain.gain.value = state.config.outVolume;
+            updateVoxMarkerVisual();
+            syncFtdiRtsHardware();
+        }
+
+        function setQualityPreset(presetKey, silent = false) {
+            const preset = QUALITY_PRESETS[presetKey];
+            if (!preset) return;
+
+            state.qualityPreset = presetKey;
+            txAccumChunks = [];
+            txAccumLength = 0;
+
+            state.config.jitterBufferMs = preset.bufferMs;
+            const bufSlider = document.getElementById('slider-jitter-buf');
+            const bufVal = document.getElementById('val-jitter-buf');
+            if (bufSlider) bufSlider.value = preset.bufferMs;
+            if (bufVal) bufVal.textContent = `${preset.bufferMs} ms`;
+
+            ['ultra', 'stabil', 'jernih', 'hd'].forEach(key => {
+                const btn = document.getElementById(`qbtn-${key}`);
+                if (!btn) return;
+                if (key === presetKey) {
+                    btn.className = 'q-preset-btn py-1.5 px-1 rounded-lg border border-sky-500 bg-sky-500/20 text-sky-200 text-[10px] font-semibold text-center transition';
+                } else {
+                    btn.className = 'q-preset-btn py-1.5 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 hover:text-white text-[10px] font-semibold text-center transition';
+                }
+            });
+
+            const tel = document.getElementById('gw-quality-telemetry');
+            if (tel) tel.textContent = preset.label;
+
+            if (!silent) {
+                addGatewayLog('KUALITAS', `Mode kualitas diatur ke ${preset.label} (Buffer ${preset.bufferMs} ms)`, 'sys');
+                showToast(`Kualitas audio: ${preset.label}`, 'info');
+            }
+        }
+
+        function updateVoxMarkerVisual() {
+            const marker = document.getElementById('vox-threshold-marker');
+            if (!marker) return;
+            const pct = Math.max(2, Math.min(98, ((state.config.voxThreshDb + 60) / 55) * 100));
+            marker.style.left = `${pct}%`;
+        }
+
+        // ==========================================
+        // 3. KONTROL USB FT232 (WEB SERIAL RTS/CTS)
+        // ==========================================
+        async function toggleFtdiConnection() {
+            if (state.ftdi.connected) {
+                await disconnectFtdi();
+                return;
+            }
+            if (!('serial' in navigator)) {
+                showToast('Browser tidak mendukung Web Serial API. Gunakan Chrome / Edge di PC.', 'error');
+                return;
+            }
+            try {
+                const port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 9600 });
+                state.ftdi.port = port;
+                state.ftdi.connected = true;
+
+                await syncFtdiRtsHardware(false);
+                startFtdiCtsPolling();
+                updateFtdiUi();
+                addGatewayLog('FTDI-232', 'USB FT232 berhasil terhubung! Pin RTS siap mengontrol PTT HT.', 'sys');
+                showToast('USB FT232 terhubung!', 'success');
+            } catch (err) {
+                if (err && err.name !== 'NotFoundError') {
+                    showToast('Gagal membuka USB FT232: ' + err.message, 'error');
+                }
+            }
+        }
+
+        async function disconnectFtdi() {
+            stopFtdiCtsPolling();
+            if (state.ftdi.port) {
+                try {
+                    const idleVal = state.ftdi.polarity === 'inverted';
+                    await state.ftdi.port.setSignals({ requestToSend: idleVal, dataTerminalReady: false });
+                    await state.ftdi.port.close();
+                } catch (e) {}
+            }
+            handleFtdiDisconnected('Koneksi USB FT232 diputus.');
+        }
+
+        function handleFtdiDisconnected(msg) {
+            stopFtdiCtsPolling();
+            state.ftdi.port = null;
+            state.ftdi.connected = false;
+            state.ftdi.rtsActive = false;
+            state.ftdi.ctsActive = false;
+            updateFtdiUi();
+            showToast(msg, 'info');
+        }
+
+        async function syncFtdiRtsHardware(forceAssert = null) {
+            const shouldAssert = forceAssert !== null ? forceAssert : state.downlinkActive;
+            state.ftdi.rtsActive = shouldAssert;
+
+            if (state.ftdi.connected && state.ftdi.port) {
+                const pinState = state.ftdi.polarity === 'inverted' ? !shouldAssert : shouldAssert;
+                try {
+                    await state.ftdi.port.setSignals({ requestToSend: pinState });
+                } catch (e) {
+                    console.warn('Error setting RTS:', e);
+                }
+            }
+            updateFtdiUi();
+        }
+
+        function startFtdiCtsPolling() {
+            stopFtdiCtsPolling();
+            state.ftdi.pollTimer = setInterval(async () => {
+                if (!state.ftdi.connected || !state.ftdi.port) return;
+                try {
+                    const signals = await state.ftdi.port.getSignals();
+                    const cts = !!signals.clearToSend;
+                    state.ftdi.ctsActive = cts;
+                    updateFtdiUi();
+
+                    if ((state.config.uplinkMode === 'cts' || state.config.uplinkMode === 'hybrid') && !state.downlinkActive && Date.now() > state.lockoutUntilMs) {
+                        if (cts && !state.uplinkActive) {
+                            startUplinkFromHt('COS/CTS');
+                        } else if (!cts && state.uplinkActive && state.config.uplinkMode === 'cts') {
+                            stopUplinkFromHt();
+                        }
+                    }
+                } catch (e) {}
+            }, 100);
+        }
+
+        function stopFtdiCtsPolling() {
+            if (state.ftdi.pollTimer) {
+                clearInterval(state.ftdi.pollTimer);
+                state.ftdi.pollTimer = null;
+            }
+        }
+
+        async function testFtdiAndTone() {
+            if (!state.audioMasterOn) await initGatewayAudio();
+            addGatewayLog('KALIBRASI', 'Mengaktifkan RTS FT232 + Nada 1 kHz selama 2 detik...', 'sys');
+            await startDownlinkToHt('TES-KALIBRASI', true);
+
+            if (audioCtx && outMasterGain) {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 1000;
+                g.gain.value = 0.35;
+                osc.connect(g);
+                g.connect(outMasterGain);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 1.8);
+            }
+
+            setTimeout(() => {
+                stopDownlinkToHt(false);
+            }, 2000);
+        }
+
+        function updateFtdiUi() {
+            const topBadge = document.getElementById('ftdi-top-badge');
+            const cardBadge = document.getElementById('ftdi-card-badge');
+            const btnConn = document.getElementById('btn-ftdi-connect');
+            const pinRts = document.getElementById('pin-rts-state');
+            const pinCts = document.getElementById('pin-cts-state');
+
+            if (state.ftdi.connected) {
+                btnConn.textContent = 'Putuskan USB FT232';
+                btnConn.className = 'flex-1 py-2 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-300 border border-amber-500/40 font-bold text-xs transition';
+
+                if (state.ftdi.rtsActive) {
+                    topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse';
+                    topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> USB FT232: PTT ON (RTS)`;
+                    cardBadge.textContent = 'PTT ON';
+                    cardBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/40';
+                    pinRts.textContent = 'ACTIVE (PTT ON)';
+                    pinRts.className = 'font-bold text-red-400';
+                } else {
+                    topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> USB FT232: SIAP`;
+                    cardBadge.textContent = 'TERHUBUNG';
+                    cardBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    pinRts.textContent = 'IDLE (STANDBY)';
+                    pinRts.className = 'font-bold text-emerald-400';
+                }
+
+                pinCts.textContent = state.ftdi.ctsActive ? 'ACTIVE (COS)' : 'IDLE';
+                pinCts.className = state.ftdi.ctsActive ? 'font-bold text-emerald-400' : 'font-bold text-gray-400';
+            } else {
+                btnConn.textContent = 'Hubungkan USB FT232';
+                btnConn.className = 'flex-1 py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-extrabold text-xs transition shadow-md';
+                topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-gray-800 text-gray-400 border border-gray-700';
+                topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> USB FT232: TERPUTUS`;
+                cardBadge.textContent = 'OFFLINE';
+                cardBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-800 text-gray-400 border border-gray-700';
+                pinRts.textContent = 'OFFLINE';
+                pinRts.className = 'font-bold text-gray-500';
+                pinCts.textContent = 'OFFLINE';
+                pinCts.className = 'font-bold text-gray-500';
+            }
+        }
+
+        // ==========================================
+        // 4. ENGINE AUDIO SOUNDCARD (SPEAKER HT <-> MIC PC)
+        // ==========================================
+        async function toggleGatewayMaster() {
+            if (state.audioMasterOn) {
+                if (micStream) {
+                    micStream.getTracks().forEach(t => t.stop());
+                    micStream = null;
+                }
+                state.audioMasterOn = false;
+                emergencyReleaseAll();
+                document.getElementById('btn-start-gateway').className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-md';
+                document.getElementById('gateway-power-label').textContent = 'Aktifkan Audio Gateway';
+                showToast('Audio Gateway dinonaktifkan.', 'info');
+            } else {
+                await initGatewayAudio();
+            }
+        }
+
+        async function initGatewayAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+
+                if (!outMasterGain) {
+                    outMasterGain = audioCtx.createGain();
+                    outMasterGain.gain.value = state.config.outVolume;
+                    outAnalyser = audioCtx.createAnalyser();
+                    outAnalyser.fftSize = 256;
+                    outAnalyser.smoothingTimeConstant = 0.4;
+
+                    outMasterGain.connect(outAnalyser);
+                    outAnalyser.connect(audioCtx.destination);
+                }
+
+                const inDeviceId = document.getElementById('select-input-device').value;
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        deviceId: (inDeviceId && inDeviceId !== 'default') ? { exact: inDeviceId } : undefined,
+                        noiseSuppression: true,
+                        echoCancellation: false,
+                        autoGainControl: false
+                    }
+                });
+
+                if (micSource) {
+                    try { micSource.disconnect(); } catch (e) {}
+                }
+
+                micSource = audioCtx.createMediaStreamSource(micStream);
+                inGainNode = audioCtx.createGain();
+                inGainNode.gain.value = state.config.inGain;
+
+                // Filter Bandpass Vokal Radio HT (300 Hz - 3400 Hz)
+                const hp = audioCtx.createBiquadFilter();
+                hp.type = 'highpass';
+                hp.frequency.value = 300;
+
+                const lp = audioCtx.createBiquadFilter();
+                lp.type = 'lowpass';
+                lp.frequency.value = 3400;
+
+                // Kompresor agar suara dari Speaker HT rata & jelas di HP user
+                const comp = audioCtx.createDynamicsCompressor();
+                comp.threshold.value = -26;
+                comp.ratio.value = 6;
+                comp.attack.value = 0.005;
+                comp.release.value = 0.1;
+
+                inAnalyser = audioCtx.createAnalyser();
+                inAnalyser.fftSize = 256;
+                inAnalyser.smoothingTimeConstant = 0.35;
+
+                micSource.connect(inGainNode);
+                inGainNode.connect(hp);
+                hp.connect(lp);
+                lp.connect(comp);
+                comp.connect(inAnalyser);
+
+                if (!pcmProcessor && audioCtx.createScriptProcessor) {
+                    pcmProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+                    const silent = audioCtx.createGain();
+                    silent.gain.value = 0;
+                    comp.connect(pcmProcessor);
+                    pcmProcessor.connect(silent);
+                    silent.connect(audioCtx.destination);
+
+                    pcmProcessor.onaudioprocess = (e) => {
+                        if (!state.uplinkActive || state.downlinkActive) return;
+                        const samples = e.inputBuffer.getChannelData(0);
+                        encodeAndSendUplinkSamples(samples, audioCtx.sampleRate);
+                    };
+                } else if (pcmProcessor) {
+                    comp.connect(pcmProcessor);
+                }
+
+                state.audioMasterOn = true;
+                await refreshSoundcardDevices();
+
+                document.getElementById('btn-start-gateway').className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/80 hover:bg-red-600 text-white transition shadow-md';
+                document.getElementById('gateway-power-label').textContent = 'Matikan Audio Gateway';
+                addGatewayLog('AUDIO', 'Soundcard Gateway aktif. Memantau audio dari Speaker HT...', 'sys');
+                showToast('Audio Gateway Aktif & Siap!', 'success');
+            } catch (err) {
+                showToast('Gagal mengakses Soundcard/Mic: ' + err.message, 'error');
+            }
+        }
+
+        async function restartAudioEngine() {
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+            await initGatewayAudio();
+        }
+
+        async function changeOutputSink() {
+            const outId = document.getElementById('select-output-device').value;
+            if (!audioCtx || !outMasterGain || !outAnalyser) return;
+
+            if (outId === 'default') {
+                if (outAudioEl) {
+                    try { outAudioEl.pause(); } catch (e) {}
+                }
+                try { outAnalyser.disconnect(); } catch (e) {}
+                outAnalyser.connect(audioCtx.destination);
+                showToast('Output audio menggunakan Speaker Default (Direct Mode).', 'info');
+                return;
+            }
+
+            if (audioCtx.createMediaStreamDestination) {
+                if (!outMediaDest) {
+                    outMediaDest = audioCtx.createMediaStreamDestination();
+                    outAudioEl = new Audio();
+                    outAudioEl.srcObject = outMediaDest.stream;
+                }
+                try { outAnalyser.disconnect(); } catch (e) {}
+                outAnalyser.connect(outMediaDest);
+                if (typeof outAudioEl.setSinkId === 'function') {
+                    try {
+                        await outAudioEl.setSinkId(outId);
+                        await outAudioEl.play();
+                        showToast('Output audio dialihkan ke USB Soundcard HT.', 'info');
+                    } catch (e) {
+                        showToast('Browser membatasi pemilihan output: ' + e.message, 'error');
+                    }
+                }
+            }
+        }
+
+        async function refreshSoundcardDevices() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const inSel = document.getElementById('select-input-device');
+                const outSel = document.getElementById('select-output-device');
+                const prevIn = inSel.value;
+                const prevOut = outSel.value;
+
+                inSel.innerHTML = '<option value="default">Default Microphone / USB Soundcard</option>';
+                outSel.innerHTML = '<option value="default">Default Speaker / USB Soundcard</option>';
+
+                devices.forEach((d, idx) => {
+                    if (d.kind === 'audioinput') {
+                        const opt = document.createElement('option');
+                        opt.value = d.deviceId;
+                        opt.textContent = d.label || `Audio Input #${idx + 1}`;
+                        inSel.appendChild(opt);
+                    } else if (d.kind === 'audiooutput') {
+                        const opt = document.createElement('option');
+                        opt.value = d.deviceId;
+                        opt.textContent = d.label || `Audio Output #${idx + 1}`;
+                        outSel.appendChild(opt);
+                    }
+                });
+
+                if ([...inSel.options].some(o => o.value === prevIn)) inSel.value = prevIn;
+                if ([...outSel.options].some(o => o.value === prevOut)) outSel.value = prevOut;
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 5. LOGIKA JEMBATAN 2 ARAH (UPLINK & DOWNLINK)
+        // ==========================================
+        function startUplinkFromHt(sourceLabel = 'VOX') {
+            if (state.uplinkActive || state.downlinkActive) return;
+            if (Date.now() < state.lockoutUntilMs) return;
+
+            state.uplinkActive = true;
+            txAccumChunks = [];
+            txAccumLength = 0;
+            txSeqNumber = 0;
+
+            startLcdTimer();
+            updateFlowDiagramVisuals();
+
+            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/signal/${state.activeRoomId}`, {
+                type: 'TX_START',
+                uid: myClientUid,
+                roomId: state.activeRoomId,
+                callerId: state.gatewayCallerId
+            });
+
+            addGatewayLog('UPLINK', `Sinyal HT terdeteksi (${sourceLabel}) -> Meneruskan ke User Web...`, 'uplink');
+        }
+
+        function stopUplinkFromHt() {
+            if (!state.uplinkActive) return;
+            flushUplinkAudioBuffer();
+            state.uplinkActive = false;
+            clearTimeout(voxHoldTimer);
+            voxHoldTimer = null;
+
+            stopLcdTimer();
+            updateFlowDiagramVisuals();
+
+            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/signal/${state.activeRoomId}`, {
+                type: 'TX_END',
+                uid: myClientUid,
+                roomId: state.activeRoomId,
+                callerId: state.gatewayCallerId,
+                rogerTone: 'motorola_talkabout'
+            });
+
+            addGatewayLog('UPLINK', 'Transmisi dari HT Analog selesai.', 'uplink');
+        }
+
+        async function startDownlinkToHt(callerId, skipPreDelay = false) {
+            clearTimeout(downlinkHangTimer);
+            resetDownlinkSafetyWatchdog();
+            if (state.uplinkActive) stopUplinkFromHt();
+
+            if (!state.downlinkActive) {
+                state.downlinkActive = true;
+                startLcdTimer();
+                await syncFtdiRtsHardware(true);
+                updateFlowDiagramVisuals();
+                addGatewayLog('DOWNLINK', `User [${callerId}] masuk -> PTT HT Aktif (RTS ON)`, 'downlink');
+
+                clearTimeout(totSafetyTimer);
+                if (state.config.totLimitSec > 0) {
+                    totSafetyTimer = setTimeout(() => {
+                        addGatewayLog('TOT-GUARD', `Batas waktu TOT (${state.config.totLimitSec}d) tercapai! Memutus PTT HT.`, 'sys');
+                        stopDownlinkToHt(false);
+                    }, state.config.totLimitSec * 1000);
+                }
+
+                if (!skipPreDelay && state.config.preDelayMs > 0) {
+                    await new Promise(r => setTimeout(r, state.config.preDelayMs));
+                }
+            }
+        }
+
+        function resetDownlinkSafetyWatchdog() {
+            clearTimeout(downlinkSafetyWatchdog);
+            if (!state.manualForceTx) {
+                downlinkSafetyWatchdog = setTimeout(() => {
+                    if (state.downlinkActive && !state.manualForceTx) {
+                        addGatewayLog('WATCHDOG', 'Tidak ada paket suara masuk >1.5d, melepas PTT HT otomatis.', 'sys');
+                        stopDownlinkToHt(false);
+                    }
+                }, 1500);
+            }
+        }
+
+        function stopDownlinkToHt(playRoger = true) {
+            if (!state.downlinkActive) return;
+            clearTimeout(downlinkHangTimer);
+            clearTimeout(downlinkSafetyWatchdog);
+            clearTimeout(totSafetyTimer);
+
+            if (playRoger && state.config.rogerToHt && audioCtx && outMasterGain) {
+                playGatewayRogerToHt();
+            }
+
+            const hangMs = state.config.hangTimeMs;
+            downlinkHangTimer = setTimeout(async () => {
+                state.downlinkActive = false;
+                state.lockoutUntilMs = Date.now() + state.config.guardTimeMs;
+                await syncFtdiRtsHardware(false);
+                stopLcdTimer();
+                updateFlowDiagramVisuals();
+                addGatewayLog('DOWNLINK', 'PTT HT dilepas (RTS OFF). Kembali ke mode standby.', 'downlink');
+            }, hangMs + (playRoger ? 140 : 0));
+        }
+
+        async function manualForceDownlink(active) {
+            if (active) {
+                if (!state.audioMasterOn) await initGatewayAudio();
+                state.manualForceTx = true;
+                await startDownlinkToHt('OPERATOR-PC', true);
+            } else if (state.manualForceTx) {
+                state.manualForceTx = false;
+                stopDownlinkToHt(true);
+            }
+        }
+
+        async function emergencyReleaseAll() {
+            state.manualForceTx = false;
+            clearTimeout(downlinkHangTimer);
+            clearTimeout(downlinkSafetyWatchdog);
+            clearTimeout(totSafetyTimer);
+            clearTimeout(voxHoldTimer);
+            if (state.uplinkActive) stopUplinkFromHt();
+            state.downlinkActive = false;
+            state.lockoutUntilMs = Date.now() + state.config.guardTimeMs;
+            await syncFtdiRtsHardware(false);
+            stopLcdTimer();
+            updateFlowDiagramVisuals();
+            showToast('Semua PTT dilepas & sistem di-reset ke STANDBY.', 'info');
+        }
+
+        function playGatewayRogerToHt() {
+            if (!audioCtx || !outMasterGain) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(2400, now);
+                osc.frequency.setValueAtTime(1800, now + 0.055);
+                g.gain.setValueAtTime(0.28, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                osc.connect(g);
+                g.connect(outMasterGain);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            } catch (e) {}
+        }
+
+        function updateFlowDiagramVisuals() {
+            const upCard = document.getElementById('flow-card-uplink');
+            const upPill = document.getElementById('uplink-status-pill');
+            const dnCard = document.getElementById('flow-card-downlink');
+            const dnPill = document.getElementById('downlink-status-pill');
+            const lcdStatus = document.getElementById('gw-lcd-status');
+
+            const upNodes = ['node-ht-spk', 'node-pc-mic', 'node-vox-det', 'node-web-tx'];
+            const dnNodes = ['node-web-rx', 'node-ftdi-rts', 'node-pc-spk', 'node-ht-mic'];
+
+            if (state.uplinkActive) {
+                upCard.className = 'bg-emerald-950/30 border border-emerald-500/70 rounded-xl p-3 shadow-lg shadow-emerald-500/10 transition-all';
+                upPill.textContent = 'AKTIF (TX WEB)';
+                upPill.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse';
+                upNodes.forEach(id => document.getElementById(id).className = 'p-2 rounded-lg bg-emerald-950/80 border border-emerald-500/60 text-emerald-200');
+                lcdStatus.textContent = 'UPLINK: HT -> WEB';
+                lcdStatus.className = 'text-base font-extrabold tracking-wide text-emerald-400';
+            } else {
+                upCard.className = 'bg-chassis border border-gray-800 rounded-xl p-3 transition-all';
+                upPill.textContent = 'STANDBY';
+                upPill.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-gray-900 text-gray-400 border border-gray-700';
+                upNodes.forEach(id => document.getElementById(id).className = 'p-2 rounded-lg bg-panel border border-gray-800');
+            }
+
+            if (state.downlinkActive) {
+                dnCard.className = 'bg-red-950/30 border border-red-500/70 rounded-xl p-3 shadow-lg shadow-red-500/10 transition-all';
+                dnPill.textContent = 'AKTIF (RTS ON)';
+                dnPill.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse';
+                dnNodes.forEach(id => document.getElementById(id).className = 'p-2 rounded-lg bg-red-950/80 border border-red-500/60 text-red-200');
+                lcdStatus.textContent = 'DOWNLINK: WEB -> HT';
+                lcdStatus.className = 'text-base font-extrabold tracking-wide text-red-400';
+            } else {
+                dnCard.className = 'bg-chassis border border-gray-800 rounded-xl p-3 transition-all';
+                dnPill.textContent = 'STANDBY';
+                dnPill.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-gray-900 text-gray-400 border border-gray-700';
+                dnNodes.forEach(id => document.getElementById(id).className = 'p-2 rounded-lg bg-panel border border-gray-800');
+            }
+
+            if (!state.uplinkActive && !state.downlinkActive) {
+                lcdStatus.textContent = 'STANDBY MONITOR';
+                lcdStatus.className = 'text-base font-extrabold tracking-wide text-emerald-400';
+            }
+        }
+
+        function startLcdTimer() {
+            stopLcdTimer();
+            activeStateStartMs = Date.now();
+            lcdTimerInterval = setInterval(() => {
+                const sec = Math.floor((Date.now() - activeStateStartMs) / 1000);
+                const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                const s = String(sec % 60).padStart(2, '0');
+                document.getElementById('gw-lcd-timer').textContent = `${m}:${s}`;
+            }, 300);
+        }
+
+        function stopLcdTimer() {
+            clearInterval(lcdTimerInterval);
+            lcdTimerInterval = null;
+            document.getElementById('gw-lcd-timer').textContent = '00:00';
+        }
+
+        // ==========================================
+        // 6. CODEC SUARA RGR COMMUNITY (IMA-ADPCM & G.711)
+        // ==========================================
+        const IMA_INDEX_TABLE = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+        const IMA_STEP_TABLE = [
+            7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+            50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
+            253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+            1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
+            3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
+            12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+        ];
+
+        function resampleLinear(samples, srcRate, dstRate) {
+            if (srcRate === dstRate) return samples;
+            const ratio = srcRate / dstRate;
+            const outLen = Math.floor(samples.length / ratio);
+            const out = new Float32Array(outLen);
+            for (let i = 0; i < outLen; i++) {
+                const pos = i * ratio;
+                const idx = Math.floor(pos);
+                const frac = pos - idx;
+                const s0 = samples[idx] || 0;
+                const s1 = samples[idx + 1] !== undefined ? samples[idx + 1] : s0;
+                out[i] = s0 + (s1 - s0) * frac;
+            }
+            return out;
+        }
+
+        function encodeImaAdpcm(floatSamples) {
+            const numSamples = floatSamples.length;
+            const out = new Uint8Array(4 + Math.ceil(numSamples / 2));
+            const view = new DataView(out.buffer);
+            let predictor = Math.max(-32768, Math.min(32767, Math.round((floatSamples[0] || 0) * 32767)));
+            let stepIndex = 0;
+            view.setInt16(0, predictor, true);
+            out[2] = stepIndex;
+            out[3] = 0;
+
+            let bytePos = 4;
+            let highNibble = false;
+            let curByte = 0;
+
+            for (let i = 0; i < numSamples; i++) {
+                const sample = Math.max(-32768, Math.min(32767, Math.round(floatSamples[i] * 32767)));
+                let diff = sample - predictor;
+                let code = 0;
+                if (diff < 0) { code = 8; diff = -diff; }
+                let step = IMA_STEP_TABLE[stepIndex];
+                let temp = step;
+                if (diff >= temp) { code |= 4; diff -= temp; }
+                temp >>= 1;
+                if (diff >= temp) { code |= 2; diff -= temp; }
+                temp >>= 1;
+                if (diff >= temp) { code |= 1; }
+
+                let diffq = step >> 3;
+                if (code & 4) diffq += step;
+                if (code & 2) diffq += step >> 1;
+                if (code & 1) diffq += step >> 2;
+                if (code & 8) predictor -= diffq;
+                else predictor += diffq;
+
+                predictor = Math.max(-32768, Math.min(32767, predictor));
+                stepIndex = Math.max(0, Math.min(88, stepIndex + IMA_INDEX_TABLE[code]));
+
+                if (!highNibble) {
+                    curByte = code & 0x0F;
+                    highNibble = true;
+                } else {
+                    curByte |= (code & 0x0F) << 4;
+                    out[bytePos++] = curByte;
+                    highNibble = false;
+                }
+            }
+            if (highNibble) out[bytePos] = curByte;
+            return out;
+        }
+
+        function decodeImaAdpcm(bytes) {
+            if (bytes.length < 4) return new Float32Array(0);
+            const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            let predictor = view.getInt16(0, true);
+            let stepIndex = Math.max(0, Math.min(88, bytes[2]));
+            const out = new Float32Array((bytes.length - 4) * 2);
+            let outIdx = 0;
+            for (let i = 4; i < bytes.length; i++) {
+                const b = bytes[i];
+                for (let nib = 0; nib < 2; nib++) {
+                    const code = (nib === 0) ? (b & 0x0F) : ((b >> 4) & 0x0F);
+                    const step = IMA_STEP_TABLE[stepIndex];
+                    let diffq = step >> 3;
+                    if (code & 4) diffq += step;
+                    if (code & 2) diffq += step >> 1;
+                    if (code & 1) diffq += step >> 2;
+                    if (code & 8) predictor -= diffq;
+                    else predictor += diffq;
+
+                    predictor = Math.max(-32768, Math.min(32767, predictor));
+                    stepIndex = Math.max(0, Math.min(88, stepIndex + IMA_INDEX_TABLE[code]));
+                    out[outIdx++] = predictor / 32768;
+                }
+            }
+            return out;
+        }
+
+        function linearToUlaw(sample) {
+            const BIAS = 0x84;
+            const CLIP = 32635;
+            let s = Math.max(-32768, Math.min(32767, Math.round(sample * 32767)));
+            let sign = (s >> 8) & 0x80;
+            if (sign !== 0) s = -s;
+            if (s > CLIP) s = CLIP;
+            s += BIAS;
+            let exponent = 7;
+            for (let expMask = 0x4000; (s & expMask) === 0 && exponent > 0; exponent--, expMask >>= 1) {}
+            const mantissa = (s >> (exponent + 3)) & 0x0F;
+            return ~(sign | (exponent << 4) | mantissa) & 0xFF;
+        }
+
+        function ulawToLinear(uVal) {
+            uVal = ~uVal & 0xFF;
+            const sign = uVal & 0x80;
+            const exponent = (uVal >> 4) & 0x07;
+            const mantissa = uVal & 0x0F;
+            let sample = ((mantissa << 3) + 0x84) << exponent;
+            sample -= 0x84;
+            return (sign !== 0 ? -sample : sample) / 32768;
+        }
+
+        function encodeUlaw(floatSamples) {
+            const out = new Uint8Array(floatSamples.length);
+            for (let i = 0; i < floatSamples.length; i++) out[i] = linearToUlaw(floatSamples[i]);
+            return out;
+        }
+
+        function decodeUlaw(bytes) {
+            const out = new Float32Array(bytes.length);
+            for (let i = 0; i < bytes.length; i++) out[i] = ulawToLinear(bytes[i]);
+            return out;
+        }
+
+        function encodeAndSendUplinkSamples(rawSamples, srcSampleRate) {
+            const preset = QUALITY_PRESETS[state.qualityPreset] || QUALITY_PRESETS.stabil;
+            const resampled = resampleLinear(rawSamples, srcSampleRate, preset.sampleRate);
+
+            txAccumChunks.push(resampled);
+            txAccumLength += resampled.length;
+
+            if (txAccumLength >= preset.batchSamples) {
+                flushUplinkAudioBuffer();
+            }
+        }
+
+        function flushUplinkAudioBuffer() {
+            if (txAccumLength <= 0) return;
+            const preset = QUALITY_PRESETS[state.qualityPreset] || QUALITY_PRESETS.stabil;
+            const merged = new Float32Array(txAccumLength);
+            let offset = 0;
+            for (const chunk of txAccumChunks) {
+                merged.set(chunk, offset);
+                offset += chunk.length;
+            }
+            txAccumChunks = [];
+            txAccumLength = 0;
+
+            const encodedPayload = preset.type === 'adpcm'
+                ? encodeImaAdpcm(merged)
+                : encodeUlaw(merged);
+
+            const uidBytes = textEncoder.encode(myClientUid);
+            const callerBytes = textEncoder.encode(state.gatewayCallerId);
+            const seq = txSeqNumber++;
+
+            const headerLen = 7 + uidBytes.length + callerBytes.length;
+            const packet = new Uint8Array(headerLen + encodedPayload.length);
+            packet[0] = 0x52; // 'R'
+            packet[1] = 0x47; // 'G'
+            packet[2] = preset.id;
+            packet[3] = (seq >> 8) & 0xFF;
+            packet[4] = seq & 0xFF;
+            packet[5] = uidBytes.length;
+            packet.set(uidBytes, 6);
+            packet[6 + uidBytes.length] = callerBytes.length;
+            packet.set(callerBytes, 7 + uidBytes.length);
+            packet.set(encodedPayload, headerLen);
+
+            if (mqttClient && mqttConnected) {
+                mqttClient.publish(`rgrcommunity/v2/${state.networkCode}/audio/${state.activeRoomId}`, packet, { qos: 0 });
+            }
+        }
+
+        async function handleIncomingBinaryAudio(arrayBufferOrUint8) {
+            const bytes = arrayBufferOrUint8 instanceof Uint8Array
+                ? arrayBufferOrUint8
+                : new Uint8Array(arrayBufferOrUint8);
+
+            if (bytes.length < 8 || bytes[0] !== 0x52 || bytes[1] !== 0x47) return;
+
+            const codecId = bytes[2];
+            const seq = (bytes[3] << 8) | bytes[4];
+            const uidLen = bytes[5];
+            if (bytes.length < 7 + uidLen) return;
+
+            const senderUid = textDecoder.decode(bytes.subarray(6, 6 + uidLen));
+            if (senderUid === myClientUid) return;
+
+            const callerLen = bytes[6 + uidLen];
+            const payloadOffset = 7 + uidLen + callerLen;
+            if (bytes.length <= payloadOffset) return;
+
+            const callerId = textDecoder.decode(bytes.subarray(7 + uidLen, payloadOffset)) || 'USER-WEB';
+            const payload = bytes.subarray(payloadOffset);
+
+            // Hitung Jitter & Paket Hilang
+            const nowMs = performance.now();
+            if (lastRxPacketMs > 0) {
+                const delta = nowMs - lastRxPacketMs;
+                const expectedMs = codecId === 4 ? 360 : (codecId === 1 ? 300 : 240);
+                const jitterSample = Math.abs(delta - expectedMs);
+                rxEstimatedJitterMs = rxEstimatedJitterMs * 0.8 + jitterSample * 0.2;
+
+                if (lastRxSeq >= 0 && seq > lastRxSeq + 1 && (seq - lastRxSeq) < 10) {
+                    const missed = seq - lastRxSeq - 1;
+                    rxLostPackets += missed;
+                    // Packet Loss Concealment (PLC): sisipkan salinan frame terakhir yang diredam agar tidak patah
+                    if (lastDecodedSamples && lastDecodedSamples.length > 0) {
+                        const plc = new Float32Array(lastDecodedSamples.length);
+                        for (let i = 0; i < plc.length; i++) {
+                            plc[i] = lastDecodedSamples[i] * 0.45;
+                        }
+                        const sr = codecId === 4 ? 4000 : (codecId === 1 ? 6000 : 8000);
+                        scheduleDownlinkAudioPlayback(plc, sr);
+                    }
+                }
+
+                if (state.autoQualityAdapt && rxEstimatedJitterMs > 95) {
+                    const targetBuf = Math.min(620, Math.max(state.config.jitterBufferMs, Math.round(rxEstimatedJitterMs * 1.8)));
+                    if (targetBuf > state.config.jitterBufferMs + 20) {
+                        state.config.jitterBufferMs = targetBuf;
+                        const slider = document.getElementById('slider-jitter-buf');
+                        if (slider) slider.value = targetBuf;
+                        document.getElementById('val-jitter-buf').textContent = `${targetBuf} ms`;
+                    }
+                }
+
+                const statsEl = document.getElementById('gw-net-stats');
+                if (statsEl) {
+                    statsEl.textContent = `Jitter: ${Math.round(rxEstimatedJitterMs)} ms | Hilang: ${rxLostPackets} pkt`;
+                }
+            }
+            lastRxPacketMs = nowMs;
+            lastRxSeq = seq;
+
+            clearTimeout(rxEndDelayTimeout);
+            resetDownlinkSafetyWatchdog();
+
+            if (!state.downlinkActive) {
+                await startDownlinkToHt(callerId, false);
+            }
+
+            let decodedSamples;
+            let sampleRate = 8000;
+            if (codecId === 4) {
+                sampleRate = 4000;
+                decodedSamples = decodeImaAdpcm(payload);
+            } else if (codecId === 1) {
+                sampleRate = 6000;
+                decodedSamples = decodeImaAdpcm(payload);
+            } else if (codecId === 2) {
+                sampleRate = 8000;
+                decodedSamples = decodeImaAdpcm(payload);
+            } else {
+                sampleRate = 8000;
+                decodedSamples = decodeUlaw(payload);
+            }
+
+            lastDecodedSamples = decodedSamples;
+            scheduleDownlinkAudioPlayback(decodedSamples, sampleRate);
+        }
+
+        async function scheduleDownlinkAudioPlayback(floatSamples, sampleRate) {
+            if (!floatSamples || floatSamples.length === 0) return;
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (!audioCtx) return;
+
+            if (!outMasterGain) {
+                outMasterGain = audioCtx.createGain();
+                outMasterGain.gain.value = state.config.outVolume;
+                outAnalyser = audioCtx.createAnalyser();
+                outAnalyser.fftSize = 256;
+                outAnalyser.smoothingTimeConstant = 0.4;
+                outMasterGain.connect(outAnalyser);
+                outAnalyser.connect(audioCtx.destination);
+            }
+
+            if (audioCtx.state === 'suspended') {
+                try {
+                    await audioCtx.resume();
+                } catch (e) {
+                    return;
+                }
+            }
+
+            // Anti-click fade in/out 6ms
+            const fadeSamples = Math.min(Math.floor(sampleRate * 0.006), Math.floor(floatSamples.length / 4));
+            for (let i = 0; i < fadeSamples; i++) {
+                const gain = i / fadeSamples;
+                floatSamples[i] *= gain;
+                floatSamples[floatSamples.length - 1 - i] *= gain;
+            }
+
+            const buffer = audioCtx.createBuffer(1, floatSamples.length, sampleRate);
+            buffer.getChannelData(0).set(floatSamples);
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer;
+            src.connect(outMasterGain);
+
+            const now = audioCtx.currentTime;
+            const jitterSec = state.config.jitterBufferMs / 1000;
+
+            if (rxNextPlayTime === 0 || rxNextPlayTime > now + 1.8) {
+                rxNextPlayTime = now + jitterSec;
+            } else if (rxNextPlayTime < now) {
+                const lag = now - rxNextPlayTime;
+                rxNextPlayTime = lag < 0.09 ? (now + 0.015) : (now + jitterSec);
+            }
+
+            src.start(rxNextPlayTime);
+            rxNextPlayTime += buffer.duration;
+        }
+
+        // ==========================================
+        // 7. JARINGAN MQTT REAL-TIME & SINKRONISASI ROOM
+        // ==========================================
+        function applyNetworkCode() {
+            const input = document.getElementById('network-code-input');
+            const newCode = sanitizeNetworkCode(input.value);
+            input.value = newCode;
+            if (newCode === state.networkCode) return;
+
+            state.networkCode = newCode;
+            state.onlinePeers = {};
+            localStorage.setItem('rgr_ptt_net_code_v2', newCode);
+            connectMqttNetwork();
+            updateOnlinePeersBadge();
+            showToast(`Grup Gateway diubah ke: ${newCode}`, 'success');
+        }
+
+        function renderGatewayRoomDropdown() {
+            const sel = document.getElementById('room-select');
+            if (!sel) return;
+            sel.innerHTML = '';
+            state.rooms.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.id;
+                opt.textContent = `${r.name} (${r.freq || '156.450 Khz'})`;
+                sel.appendChild(opt);
+            });
+            if (state.rooms.some(r => r.id === state.activeRoomId)) {
+                sel.value = state.activeRoomId;
+            } else if (state.rooms.length > 0) {
+                state.activeRoomId = state.rooms[0].id;
+                sel.value = state.activeRoomId;
+            }
+        }
+
+        function selectRoom(roomId) {
+            if (state.uplinkActive) stopUplinkFromHt();
+            if (state.downlinkActive) stopDownlinkToHt(false);
+
+            const prevRoom = state.activeRoomId;
+            state.activeRoomId = roomId;
+
+            if (mqttClient && mqttConnected && prevRoom !== roomId) {
+                mqttClient.unsubscribe(`rgrcommunity/v2/${state.networkCode}/signal/${prevRoom}`);
+                mqttClient.unsubscribe(`rgrcommunity/v2/${state.networkCode}/audio/${prevRoom}`);
+                mqttClient.subscribe(`rgrcommunity/v2/${state.networkCode}/signal/${roomId}`);
+                mqttClient.subscribe(`rgrcommunity/v2/${state.networkCode}/audio/${roomId}`);
+            }
+
+            publishPresence();
+            updateOnlinePeersBadge();
+            const roomObj = state.rooms.find(r => r.id === roomId);
+            addGatewayLog('ROOM', `Gateway dipindahkan ke saluran ${roomObj ? roomObj.name : roomId}`, 'sys');
+        }
+
+        function decodePayloadText(payload) {
+            if (typeof payload === 'string') return payload;
+            if (payload instanceof Uint8Array) return textDecoder.decode(payload);
+            if (payload instanceof ArrayBuffer) return textDecoder.decode(new Uint8Array(payload));
+            return String(payload || '');
+        }
+
+        function connectMqttNetwork() {
+            if (mqttClient) {
+                try { mqttClient.end(true); } catch (e) {}
+                mqttClient = null;
+            }
+            if (presenceInterval) {
+                clearInterval(presenceInterval);
+                presenceInterval = null;
+            }
+
+            updateNetBadge('connecting');
+
+            if (typeof mqtt === 'undefined') {
+                updateNetBadge('offline');
+                return;
+            }
+
+            const brokerUrl = 'wss://broker.emqx.io:8084/mqtt';
+            const baseTopic = `rgrcommunity/v2/${state.networkCode}`;
+
+            mqttClient = mqtt.connect(brokerUrl, {
+                clientId: `rgr_gw_${myClientUid}_${Date.now().toString(36)}`,
+                clean: true,
+                connectTimeout: 8000,
+                reconnectPeriod: 3000
+            });
+
+            mqttClient.on('connect', () => {
+                mqttConnected = true;
+                updateNetBadge('online');
+
+                mqttClient.subscribe(`${baseTopic}/signal/${state.activeRoomId}`);
+                mqttClient.subscribe(`${baseTopic}/audio/${state.activeRoomId}`);
+                mqttClient.subscribe(`${baseTopic}/rooms`);
+                mqttClient.subscribe(`${baseTopic}/presence/+`);
+
+                publishPresence();
+                presenceInterval = setInterval(publishPresence, 12000);
+                addGatewayLog('JARINGAN', `Terhubung ke server RGR Community (${state.networkCode})`, 'sys');
+            });
+
+            mqttClient.on('reconnect', () => updateNetBadge('connecting'));
+            mqttClient.on('offline', () => { mqttConnected = false; updateNetBadge('offline'); });
+            mqttClient.on('error', () => { mqttConnected = false; updateNetBadge('offline'); });
+
+            mqttClient.on('message', async (topic, payload) => {
+                if (topic.startsWith(`${baseTopic}/audio/`)) {
+                    await handleIncomingBinaryAudio(payload);
+                    return;
+                }
+
+                try {
+                    const msg = JSON.parse(decodePayloadText(payload));
+                    if (!msg) return;
+
+                    if (topic === `${baseTopic}/rooms`) {
+                        if (msg.uid !== myClientUid && Array.isArray(msg.rooms) && msg.rooms.length > 0) {
+                            state.rooms = msg.rooms;
+                            localStorage.setItem('rgr_ptt_rooms_v2', JSON.stringify(state.rooms));
+                            renderGatewayRoomDropdown();
+                        }
+                    } else if (topic.startsWith(`${baseTopic}/signal/`)) {
+                        if (msg.uid === myClientUid || msg.roomId !== state.activeRoomId) return;
+
+                        if (msg.type === 'TX_START') {
+                            clearTimeout(rxEndDelayTimeout);
+                            rxNextPlayTime = 0;
+                            lastRxSeq = -1;
+                            await startDownlinkToHt(msg.callerId, false);
+                        } else if (msg.type === 'TX_END') {
+                            clearTimeout(rxEndDelayTimeout);
+                            const remainingMs = audioCtx ? Math.max(0, (rxNextPlayTime - audioCtx.currentTime) * 1000) : 0;
+                            rxEndDelayTimeout = setTimeout(() => {
+                                stopDownlinkToHt(true);
+                            }, Math.min(1500, remainingMs + 60));
+                        }
+                    } else if (topic.startsWith(`${baseTopic}/presence/`)) {
+                        if (msg.uid && msg.uid !== myClientUid) {
+                            state.onlinePeers[msg.uid] = {
+                                roomId: msg.roomId,
+                                callerId: msg.callerId,
+                                lastSeen: Date.now()
+                            };
+                            updateOnlinePeersBadge();
+                        }
+                    }
+                } catch (e) {}
+            });
+        }
+
+        function publishMqttJson(topic, obj, retain = false) {
+            if (mqttClient && mqttConnected) {
+                mqttClient.publish(topic, JSON.stringify(obj), { qos: 0, retain });
+            }
+        }
+
+        function publishPresence() {
+            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/presence/${myClientUid}`, {
+                uid: myClientUid,
+                roomId: state.activeRoomId,
+                callerId: state.gatewayCallerId
+            });
+        }
+
+        function updateOnlinePeersBadge() {
+            const badge = document.getElementById('gw-online-peers');
+            if (!badge) return;
+            const now = Date.now();
+            let count = 1;
+            Object.entries(state.onlinePeers).forEach(([uid, info]) => {
+                if (uid !== myClientUid && (now - info.lastSeen < 35000) && info.roomId === state.activeRoomId) {
+                    count++;
+                }
+            });
+            badge.textContent = `${count} UNIT`;
+        }
+
+        function updateNetBadge(status) {
+            const badge = document.getElementById('net-status-badge');
+            if (!badge) return;
+            if (status === 'online') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ONLINE &bull; ${escapeHtml(state.networkCode)}`;
+            } else if (status === 'connecting') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> MENGHUBUNGKAN...`;
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-red-500/15 text-red-400 border border-red-500/30';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> OFFLINE`;
+            }
+        }
+
+        // ==========================================
+        // 8. METER VU REAL-TIME, DETEKSI VOX & LOGGING
+        // ==========================================
+        function startMeterAnimationLoop() {
+            const inData = new Uint8Array(128);
+            const outData = new Uint8Array(128);
+
+            function tick() {
+                // 1. Meter Input dari Speaker HT -> Mic PC & Deteksi VOX
+                if (inAnalyser && state.audioMasterOn) {
+                    inAnalyser.getByteTimeDomainData(inData);
+                    let sumSq = 0;
+                    for (let i = 0; i < inData.length; i++) {
+                        const v = (inData[i] - 128) / 128;
+                        sumSq += v * v;
+                    }
+                    const rms = Math.sqrt(sumSq / inData.length);
+                    const currentDb = rms > 0.0001 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
+                    const pct = Math.max(0, Math.min(100, ((currentDb + 60) / 55) * 100));
+
+                    const barIn = document.getElementById('bar-ht-in');
+                    const dbIn = document.getElementById('ht-in-db');
+                    if (barIn) barIn.style.width = `${pct}%`;
+                    if (dbIn) dbIn.textContent = `${Math.round(currentDb)} dB`;
+
+                    // Evaluasi VOX Uplink (jika tidak sedang downlink ke HT & tidak dalam masa guard)
+                    const useVox = state.config.uplinkMode === 'vox' || state.config.uplinkMode === 'hybrid';
+                    if (useVox && !state.downlinkActive && Date.now() > state.lockoutUntilMs) {
+                        if (currentDb >= state.config.voxThreshDb) {
+                            clearTimeout(voxHoldTimer);
+                            voxHoldTimer = null;
+                            if (!state.uplinkActive) {
+                                startUplinkFromHt('VOX');
+                            }
+                        } else if (state.uplinkActive && !voxHoldTimer) {
+                            voxHoldTimer = setTimeout(() => {
+                                voxHoldTimer = null;
+                                if (state.config.uplinkMode === 'hybrid' && state.ftdi.ctsActive) return;
+                                stopUplinkFromHt();
+                            }, state.config.voxHangMs);
+                        }
+                    }
+                } else {
+                    const barIn = document.getElementById('bar-ht-in');
+                    const dbIn = document.getElementById('ht-in-db');
+                    if (barIn && barIn.style.width !== '0%') barIn.style.width = '0%';
+                    if (dbIn && dbIn.textContent !== '-60 dB') dbIn.textContent = '-60 dB';
+                }
+
+                // 2. Meter Output ke Mic HT (Downlink)
+                if (outAnalyser && state.downlinkActive) {
+                    outAnalyser.getByteTimeDomainData(outData);
+                    let sumSq = 0;
+                    for (let i = 0; i < outData.length; i++) {
+                        const v = (outData[i] - 128) / 128;
+                        sumSq += v * v;
+                    }
+                    const rms = Math.sqrt(sumSq / outData.length);
+                    const outDb = rms > 0.0001 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
+                    const pct = Math.max(0, Math.min(100, ((outDb + 60) / 55) * 100));
+
+                    const barOut = document.getElementById('bar-ht-out');
+                    const dbOut = document.getElementById('ht-out-db');
+                    if (barOut) barOut.style.width = `${pct}%`;
+                    if (dbOut) dbOut.textContent = `${Math.round(outDb)} dB`;
+                } else {
+                    const barOut = document.getElementById('bar-ht-out');
+                    const dbOut = document.getElementById('ht-out-db');
+                    if (barOut && barOut.style.width !== '0%') barOut.style.width = '0%';
+                    if (dbOut && dbOut.textContent !== '-60 dB') dbOut.textContent = '-60 dB';
+                }
+
+                requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+        }
+
+        function addGatewayLog(tag, message, type = 'sys') {
+            const logEl = document.getElementById('gateway-log');
+            if (!logEl) return;
+
+            if (logEl.children.length === 1 && logEl.children[0].classList.contains('italic')) {
+                logEl.innerHTML = '';
+            }
+
+            const timeStr = new Date().toTimeString().split(' ')[0];
+            const colors = {
+                uplink: 'text-emerald-400',
+                downlink: 'text-red-400',
+                sys: 'text-amber-400'
+            };
+
+            const row = document.createElement('div');
+            row.className = 'flex items-baseline gap-1.5 leading-tight';
+            row.innerHTML = `
+                <span class="text-gray-600 shrink-0">[${timeStr}]</span>
+                <span class="font-bold ${colors[type] || 'text-sky-400'} shrink-0">${escapeHtml(tag)}:</span>
+                <span class="text-gray-300 break-words">${escapeHtml(message)}</span>
+            `;
+            logEl.appendChild(row);
+            while (logEl.children.length > 50) {
+                logEl.removeChild(logEl.firstChild);
+            }
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function clearGatewayLogs() {
+            const logEl = document.getElementById('gateway-log');
+            if (logEl) {
+                logEl.innerHTML = '<div class="text-gray-500 italic">Log trafik gateway dibersihkan.</div>';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+                error: 'bg-red-950/95 border-red-500/60 text-red-200',
+                info: 'bg-gray-900/95 border-sky-500/50 text-gray-200'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-200 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
