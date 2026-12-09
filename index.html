@@ -93,7 +93,7 @@
     <div class="w-full max-w-[430px] min-h-[100dvh] sm:min-h-[calc(100dvh-1.5rem)] sm:my-3 bg-panel sm:border sm:border-gray-800 sm:rounded-3xl shadow-2xl flex flex-col justify-between overflow-hidden">
 
         <!-- ============================================================== -->
-        <!-- HALAMAN AUTENTIKASI HT (OPSI LOGIN & DAFTAR AKUN BARU)          -->
+        <!-- HALAMAN LOGIN HT (USERNAME SEBAGAI CALLER-ID SAAT MASUK)        -->
         <!-- ============================================================== -->
         <section id="login-screen" class="flex-1 flex flex-col justify-between p-5 sm:p-6">
             <!-- Header Identitas Aplikasi -->
@@ -107,29 +107,18 @@
                     PORTABLE USER HT
                 </span>
                 <h1 class="text-xl font-extrabold tracking-wide text-white">RGR COMMUNITY</h1>
-                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Masuk dengan akun Anda atau daftar unit baru</p>
+                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Masukkan Username untuk bergabung ke saluran komunikasi</p>
             </div>
 
-            <!-- Panel Tab Login & Daftar -->
+            <!-- Panel Form Login Username -->
             <div class="bg-chassis border border-gray-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 my-4 shadow-inner">
-                <!-- Switcher Tab Login / Daftar -->
-                <div class="grid grid-cols-2 gap-1.5 p-1 bg-panel rounded-xl border border-gray-800">
-                    <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" class="py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase bg-sky-600 text-white shadow transition cursor-pointer">
-                        Login
-                    </button>
-                    <button type="button" id="tab-auth-register" onclick="switchAuthTab('register')" class="py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase text-gray-400 hover:text-gray-200 transition cursor-pointer">
-                        Daftar
-                    </button>
-                </div>
-
-                <!-- FORM 1: LOGIN (BAGI USER YANG SUDAH MEMILIKI AKUN) -->
                 <form id="user-login-form" onsubmit="handleUserLogin(event)" class="flex flex-col gap-3.5">
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
                             <label for="login-username" class="text-[11px] font-mono font-bold uppercase text-gray-300">
-                                Username (Caller ID)
+                                Username
                             </label>
-                            <span id="saved-accounts-hint" class="text-[10px] font-mono text-sky-400">Akun Terdaftar</span>
+                            <span class="text-[10px] font-mono text-sky-400">ID UNIT TX</span>
                         </div>
                         <div class="relative flex items-center">
                             <span class="absolute left-3 w-2 h-2 rounded-full bg-sky-400"></span>
@@ -144,120 +133,20 @@
                                 class="w-full bg-panel border border-gray-700 focus:border-sky-500 rounded-xl pl-7 pr-3 py-2.5 text-xs sm:text-sm font-mono font-bold text-white uppercase placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder-gray-500 focus:outline-none transition"
                             >
                         </div>
-                    </div>
-
-                    <div>
-                        <label for="login-password" class="block text-[11px] font-mono font-bold uppercase text-gray-300 mb-1.5">
-                            Password / PIN
-                        </label>
-                        <div class="relative flex items-center">
-                            <input
-                                type="password"
-                                id="login-password"
-                                required
-                                minlength="3"
-                                maxlength="24"
-                                autocomplete="current-password"
-                                placeholder="Masukkan password atau PIN..."
-                                class="w-full bg-panel border border-gray-700 focus:border-sky-500 rounded-xl pl-3.5 pr-11 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:font-sans placeholder-gray-500 focus:outline-none transition"
-                            >
-                            <button type="button" onclick="toggleInputPassword('login-password')" aria-label="Tampilkan Password" class="absolute right-2.5 p-1.5 rounded-lg text-gray-400 hover:text-gray-200 transition cursor-pointer">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                            </button>
-                        </div>
+                        <p class="mt-2 text-[11px] text-amber-300/90 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Username berfungsi sebagai Caller-ID saat berkomunikasi</span>
+                        </p>
                     </div>
 
                     <button type="submit" class="w-full py-3 px-4 mt-1 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 transition cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                         </svg>
-                        <span>Login &amp; Masuk</span>
+                        <span>Masuk</span>
                     </button>
-
-                    <p class="text-center text-[11px] text-gray-400 pt-0.5">
-                        Belum punya akun?
-                        <button type="button" onclick="switchAuthTab('register')" class="text-emerald-400 hover:text-emerald-300 font-bold underline cursor-pointer">Daftar di sini</button>
-                    </p>
-                </form>
-
-                <!-- FORM 2: DAFTAR (BAGI USER YANG BELUM MEMILIKI AKUN) -->
-                <form id="user-register-form" onsubmit="handleUserRegister(event)" class="hidden flex-col gap-3">
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label for="reg-username" class="text-[11px] font-mono font-bold uppercase text-gray-300">
-                                Username Baru (Caller ID)
-                            </label>
-                            <span class="text-[10px] font-mono text-emerald-400">Dipakai saat TX</span>
-                        </div>
-                        <div class="relative flex items-center">
-                            <span class="absolute left-3 w-2 h-2 rounded-full bg-emerald-400"></span>
-                            <input
-                                type="text"
-                                id="reg-username"
-                                required
-                                minlength="2"
-                                maxlength="18"
-                                autocomplete="username"
-                                placeholder="Contoh: RGR-ANDI atau BRAVO01"
-                                class="w-full bg-panel border border-gray-700 focus:border-emerald-500 rounded-xl pl-7 pr-3 py-2.5 text-xs sm:text-sm font-mono font-bold text-white uppercase placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder-gray-500 focus:outline-none transition"
-                            >
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="reg-password" class="block text-[11px] font-mono font-bold uppercase text-gray-300 mb-1.5">
-                            Buat Password / PIN
-                        </label>
-                        <div class="relative flex items-center">
-                            <input
-                                type="password"
-                                id="reg-password"
-                                required
-                                minlength="3"
-                                maxlength="24"
-                                autocomplete="new-password"
-                                placeholder="Minimal 3 karakter / angka PIN..."
-                                class="w-full bg-panel border border-gray-700 focus:border-emerald-500 rounded-xl pl-3.5 pr-11 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:font-sans placeholder-gray-500 focus:outline-none transition"
-                            >
-                            <button type="button" onclick="toggleInputPassword('reg-password')" aria-label="Tampilkan Password" class="absolute right-2.5 p-1.5 rounded-lg text-gray-400 hover:text-gray-200 transition cursor-pointer">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="reg-password-confirm" class="block text-[11px] font-mono font-bold uppercase text-gray-300 mb-1.5">
-                            Ulangi Password / PIN
-                        </label>
-                        <input
-                            type="password"
-                            id="reg-password-confirm"
-                            required
-                            minlength="3"
-                            maxlength="24"
-                            autocomplete="new-password"
-                            placeholder="Ketik ulang password atau PIN..."
-                            class="w-full bg-panel border border-gray-700 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:font-sans placeholder-gray-500 focus:outline-none transition"
-                        >
-                    </div>
-
-                    <button type="submit" class="w-full py-3 px-4 mt-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                        </svg>
-                        <span>Daftar &amp; Masuk</span>
-                    </button>
-
-                    <p class="text-center text-[11px] text-gray-400 pt-0.5">
-                        Sudah punya akun?
-                        <button type="button" onclick="switchAuthTab('login')" class="text-sky-400 hover:text-sky-300 font-bold underline cursor-pointer">Login di sini</button>
-                    </p>
                 </form>
             </div>
 
@@ -268,7 +157,7 @@
         </section>
 
         <!-- ============================================================== -->
-        <!-- KONSOL UTAMA HANDHELD HT (TAMPIL SETELAH LOGIN / DAFTAR)       -->
+        <!-- KONSOL UTAMA HANDHELD HT (TAMPIL SETELAH LOGIN)                -->
         <!-- ============================================================== -->
         <div id="ht-main-app" class="hidden flex-1 flex-col justify-between">
 
@@ -458,7 +347,7 @@
                     </div>
                     <p id="modal-peers-summary" class="text-[11px] font-mono text-emerald-400 mt-0.5">1 Unit Terkoneksi di Room Ini</p>
                 </div>
-                <button type="button" onclick="toggleRoomPeersModal(false)" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-300 shrink-0">
+                <button type="button" onclick="toggleRoomPeersModal(false)" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-gray-950 shadow-sm shrink-0 transition cursor-pointer">
                     Tutup
                 </button>
             </div>
@@ -480,7 +369,7 @@
                     <span class="w-2 h-2 rounded-full bg-sky-400"></span>
                     <h2 class="text-xs font-bold uppercase tracking-wider text-white">Pengaturan Audio &amp; Sinyal</h2>
                 </div>
-                <button type="button" onclick="toggleAudioDrawer(false)" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-300">
+                <button type="button" onclick="toggleAudioDrawer(false)" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-gray-950 shadow-sm transition cursor-pointer">
                     Tutup
                 </button>
             </div>
@@ -575,6 +464,25 @@
                     </div>
                 </div>
 
+                <!-- Simpan & Pulihkan Profil Setelan Audio -->
+                <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-mono uppercase text-gray-400">Profil Setelan Audio</span>
+                        <span id="audio-profile-status" class="text-[10px] font-mono text-emerald-400">Otomatis tersimpan</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="saveAudioSettings(true)" class="col-span-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Simpan Setelan</span>
+                        </button>
+                        <button type="button" onclick="resetDefaultAudioSettings()" class="py-2 px-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 text-xs font-semibold transition cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Kode Grup Jaringan -->
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5">
                     <span class="text-[10px] font-mono uppercase text-gray-400">Kode Grup Jaringan</span>
@@ -598,7 +506,20 @@
             CALLER_ID: 'rgr_ptt_caller_id_v3',
             NETWORK_CODE: 'rgr_ptt_net_code_v3',
             ACTIVE_ROOM: 'rgr_ptt_active_room_v3',
-            ACCOUNTS: 'rgr_ptt_user_accounts_v3'
+            AUDIO_SETTINGS_PREFIX: 'rgr_ptt_audio_cfg_v3_',
+            AUDIO_SETTINGS_LAST: 'rgr_ptt_audio_cfg_last_v3'
+        };
+
+        const DEFAULT_AUDIO_CONFIG = {
+            codecMode: '3g',
+            rxVolume: 0.90,
+            micGain: 1.25,
+            jitterBufferMs: 260,
+            txCompressor: true,
+            rogerBeep: true,
+            rogerTone: 'dtmf_motorola',
+            toneTiming: 'eot',
+            squelchFx: true
         };
 
         const DEFAULT_ROOMS = [
@@ -630,13 +551,11 @@
 
         const state = {
             isLoggedIn: false,
-            authMode: 'login',
             rooms: [],
             activeRoomId: 'lobby-utama',
             pendingUrlRoomId: null,
             networkCode: 'RGR-COMMUNITY-01',
             callerId: 'RGR-USER',
-            passCode: '',
             isTxActive: false,
             isTxLatched: false,
             isRxActive: false,
@@ -693,12 +612,11 @@
         let wakeLockObj = null;
 
         // ==========================================
-        // 2. INISIALISASI ANTARMUKA & AUTH (LOGIN / DAFTAR)
+        // 2. INISIALISASI ANTARMUKA & LOGIN USERNAME
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
             buildLedBars();
             loadPersistedState();
-            updateAuthHintUi();
             renderRoomDropdown();
             updateActiveRoomDisplay();
             renderRoomPeersUi();
@@ -725,23 +643,6 @@
             }, 4000);
         });
 
-        function getStoredAccounts() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
-                const parsed = raw ? JSON.parse(raw) : {};
-                return (parsed && typeof parsed === 'object') ? parsed : {};
-            } catch (e) {
-                return window.__rgrMemAccounts || {};
-            }
-        }
-
-        function saveStoredAccounts(accountsObj) {
-            window.__rgrMemAccounts = accountsObj;
-            try {
-                localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accountsObj));
-            } catch (e) {}
-        }
-
         function safeStorageGet(key) {
             try {
                 return localStorage.getItem(key);
@@ -758,159 +659,32 @@
             } catch (e) {}
         }
 
-        function updateAuthHintUi() {
-            const accounts = getStoredAccounts();
-            const count = Object.keys(accounts).length;
-            const hintEl = document.getElementById('saved-accounts-hint');
-            if (hintEl) {
-                hintEl.textContent = count > 0 ? `${count} Akun Tersimpan` : 'Belum Ada Akun';
-            }
-        }
-
-        function switchAuthTab(mode, skipFocus = false) {
-            state.authMode = mode === 'register' ? 'register' : 'login';
-            const tabLogin = document.getElementById('tab-auth-login');
-            const tabRegister = document.getElementById('tab-auth-register');
-            const formLogin = document.getElementById('user-login-form');
-            const formRegister = document.getElementById('user-register-form');
-            const subtitle = document.getElementById('auth-subtitle');
-
-            if (state.authMode === 'register') {
-                tabRegister.className = 'py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase bg-emerald-600 text-white shadow transition cursor-pointer';
-                tabLogin.className = 'py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase text-gray-400 hover:text-gray-200 transition cursor-pointer';
-
-                formLogin.classList.add('hidden');
-                formLogin.classList.remove('flex');
-                formRegister.classList.remove('hidden');
-                formRegister.classList.add('flex');
-
-                if (subtitle) {
-                    subtitle.textContent = 'Buat akun baru — Username otomatis menjadi Caller ID';
-                }
-                if (!skipFocus) {
-                    const regUser = document.getElementById('reg-username');
-                    if (regUser) setTimeout(() => regUser.focus(), 40);
-                }
-            } else {
-                tabLogin.className = 'py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase bg-sky-600 text-white shadow transition cursor-pointer';
-                tabRegister.className = 'py-2 px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase text-gray-400 hover:text-gray-200 transition cursor-pointer';
-
-                formRegister.classList.add('hidden');
-                formRegister.classList.remove('flex');
-                formLogin.classList.remove('hidden');
-                formLogin.classList.add('flex');
-
-                if (subtitle) {
-                    subtitle.textContent = 'Masuk dengan Username & Password / PIN Anda';
-                }
-                if (!skipFocus) {
-                    const loginUser = document.getElementById('login-username');
-                    if (loginUser) setTimeout(() => loginUser.focus(), 40);
-                }
-            }
-        }
-
-        function toggleInputPassword(inputId) {
-            const input = document.getElementById(inputId);
-            if (!input) return;
-            input.type = input.type === 'password' ? 'text' : 'password';
-        }
-
-        function handleUserRegister(e) {
-            e.preventDefault();
-            const usernameInput = document.getElementById('reg-username');
-            const passInput = document.getElementById('reg-password');
-            const confirmInput = document.getElementById('reg-password-confirm');
-
-            const username = (usernameInput.value || '').trim().toUpperCase().replace(/\s+/g, '-');
-            const password = (passInput.value || '').trim();
-            const confirmPass = (confirmInput.value || '').trim();
-
-            if (username.length < 2) {
-                showToast('Username minimal 2 karakter.', 'error');
-                usernameInput.focus();
-                return;
-            }
-            if (password.length < 3) {
-                showToast('Password / PIN minimal 3 karakter.', 'error');
-                passInput.focus();
-                return;
-            }
-            if (password !== confirmPass) {
-                showToast('Konfirmasi Password / PIN tidak cocok!', 'error');
-                confirmInput.focus();
-                return;
-            }
-
-            const accounts = getStoredAccounts();
-            if (accounts[username]) {
-                showToast(`Username "${username}" sudah terdaftar! Silakan Login atau gunakan nama lain.`, 'error');
-                return;
-            }
-
-            accounts[username] = {
-                password,
-                createdAt: Date.now()
-            };
-            saveStoredAccounts(accounts);
-            updateAuthHintUi();
-
-            // Bersihkan kolom pendaftaran
-            passInput.value = '';
-            confirmInput.value = '';
-
-            // Langsung masuk menuju halaman utama HT & bisa berkomunikasi
-            enterMainConsole(username, password, true);
-        }
-
         function handleUserLogin(e) {
             e.preventDefault();
             const usernameInput = document.getElementById('login-username');
-            const passInput = document.getElementById('login-password');
-
             const username = (usernameInput.value || '').trim().toUpperCase().replace(/\s+/g, '-');
-            const password = (passInput.value || '').trim();
 
             if (username.length < 2) {
                 showToast('Masukkan Username Anda (minimal 2 karakter).', 'error');
                 usernameInput.focus();
                 return;
             }
-            if (password.length < 3) {
-                showToast('Masukkan Password / PIN Anda.', 'error');
-                passInput.focus();
-                return;
-            }
 
-            const accounts = getStoredAccounts();
-            if (!accounts[username]) {
-                // Salin username ke form Daftar agar user mudah mendaftar jika belum punya akun
-                const regUser = document.getElementById('reg-username');
-                if (regUser && !regUser.value) regUser.value = username;
-                showToast(`Username "${username}" belum terdaftar. Silakan klik "Daftar" untuk membuat akun.`, 'error');
-                return;
-            }
-
-            if (accounts[username].password !== password) {
-                showToast('Password / PIN salah! Periksa kembali sandi Anda.', 'error');
-                passInput.focus();
-                return;
-            }
-
-            passInput.value = '';
-            enterMainConsole(username, password, false);
+            enterMainConsole(username);
         }
 
-        async function enterMainConsole(username, password, isNewAccount = false) {
+        async function enterMainConsole(username) {
             // Username otomatis dipakai sebagai Caller ID saat berkomunikasi
             state.callerId = username;
-            state.passCode = password;
             state.isLoggedIn = true;
 
             safeStorageSet(STORAGE_KEYS.CALLER_ID, state.callerId);
             document.getElementById('my-caller-id').value = state.callerId;
 
-            // Tampilkan layar utama HT & sembunyikan layar login/daftar
+            // Pulihkan setelan audio yang pernah disimpan oleh username ini
+            const hasSavedAudio = loadSavedAudioSettings(state.callerId);
+
+            // Tampilkan layar utama HT & sembunyikan layar login
             document.getElementById('login-screen').classList.add('hidden');
             const mainApp = document.getElementById('ht-main-app');
             mainApp.classList.remove('hidden');
@@ -928,8 +702,8 @@
             const activeRoom = state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0];
             setFooterStatus(`Caller ID: ${state.callerId} • ${activeRoom ? activeRoom.name : 'LOBBY UTAMA'}`);
             showToast(
-                isNewAccount
-                    ? `Akun ${state.callerId} terdaftar! Siap berkomunikasi.`
+                hasSavedAudio
+                    ? `Selamat datang, ${state.callerId}! Setelan audio dipulihkan.`
                     : `Selamat datang, ${state.callerId}! Siap berkomunikasi.`,
                 'success'
             );
@@ -938,6 +712,7 @@
         function logoutUserSession() {
             if (state.isTxActive) stopTx();
             if (state.isTxLatched) togglePttLatch();
+            saveAudioSettings(false);
             state.isLoggedIn = false;
             state.onlinePeers = {};
 
@@ -952,21 +727,14 @@
             mqttConnected = false;
 
             const loginUser = document.getElementById('login-username');
-            const loginPass = document.getElementById('login-password');
             if (loginUser) loginUser.value = state.callerId;
-            if (loginPass) {
-                loginPass.value = '';
-                loginPass.type = 'password';
-            }
 
             const mainApp = document.getElementById('ht-main-app');
             mainApp.classList.add('hidden');
             mainApp.classList.remove('flex');
             document.getElementById('login-screen').classList.remove('hidden');
-            updateAuthHintUi();
-            switchAuthTab('login', true);
 
-            showToast('Keluar dari unit. Silakan Login atau Daftar akun baru.', 'info');
+            showToast('Keluar dari unit. Masukkan Username untuk masuk kembali.', 'info');
         }
 
         function setupAudioUnlockOnGesture() {
@@ -1038,6 +806,9 @@
             const loginUserEl = document.getElementById('login-username');
             if (loginUserEl && savedCaller) loginUserEl.value = savedCaller;
 
+            // Pulihkan setelan audio tersimpan saat halaman dibuka
+            loadSavedAudioSettings(savedCaller || null);
+
             try {
                 const rawRooms = safeStorageGet(STORAGE_KEYS.ROOMS);
                 const parsed = rawRooms ? JSON.parse(rawRooms) : null;
@@ -1059,12 +830,150 @@
             }
         }
 
+        function saveAudioSettings(showFeedback = false) {
+            const payload = {
+                codecMode: state.codecMode,
+                rxVolume: state.settings.rxVolume,
+                micGain: state.settings.micGain,
+                jitterBufferMs: state.settings.jitterBufferMs,
+                txCompressor: state.settings.txCompressor,
+                rogerBeep: state.settings.rogerBeep,
+                rogerTone: state.settings.rogerTone,
+                toneTiming: state.settings.toneTiming,
+                squelchFx: state.settings.squelchFx,
+                savedAt: Date.now()
+            };
+            const jsonStr = JSON.stringify(payload);
+            safeStorageSet(STORAGE_KEYS.AUDIO_SETTINGS_LAST, jsonStr);
+            if (state.callerId) {
+                safeStorageSet(`${STORAGE_KEYS.AUDIO_SETTINGS_PREFIX}${state.callerId}`, jsonStr);
+            }
+
+            const statusEl = document.getElementById('audio-profile-status');
+            if (statusEl) {
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                statusEl.textContent = `Tersimpan (${hh}:${mm})`;
+            }
+
+            if (showFeedback) {
+                showToast(`Setelan audio untuk ${state.callerId} berhasil disimpan!`, 'success');
+            }
+        }
+
+        function loadSavedAudioSettings(username = null) {
+            try {
+                let raw = null;
+                if (username) {
+                    raw = safeStorageGet(`${STORAGE_KEYS.AUDIO_SETTINGS_PREFIX}${username}`);
+                }
+                if (!raw) {
+                    raw = safeStorageGet(STORAGE_KEYS.AUDIO_SETTINGS_LAST);
+                }
+                if (!raw) return false;
+
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return false;
+
+                const mode = CODEC_CONFIGS[parsed.codecMode] ? parsed.codecMode : DEFAULT_AUDIO_CONFIG.codecMode;
+                state.codecMode = mode;
+
+                state.settings.rxVolume = typeof parsed.rxVolume === 'number' ? Math.max(0, Math.min(1.5, parsed.rxVolume)) : DEFAULT_AUDIO_CONFIG.rxVolume;
+                state.settings.micGain = typeof parsed.micGain === 'number' ? Math.max(0.2, Math.min(2.2, parsed.micGain)) : DEFAULT_AUDIO_CONFIG.micGain;
+                state.settings.jitterBufferMs = typeof parsed.jitterBufferMs === 'number' ? Math.max(140, Math.min(600, parsed.jitterBufferMs)) : DEFAULT_AUDIO_CONFIG.jitterBufferMs;
+                state.settings.txCompressor = typeof parsed.txCompressor === 'boolean' ? parsed.txCompressor : DEFAULT_AUDIO_CONFIG.txCompressor;
+                state.settings.rogerBeep = typeof parsed.rogerBeep === 'boolean' ? parsed.rogerBeep : DEFAULT_AUDIO_CONFIG.rogerBeep;
+                state.settings.rogerTone = typeof parsed.rogerTone === 'string' ? parsed.rogerTone : DEFAULT_AUDIO_CONFIG.rogerTone;
+                state.settings.toneTiming = typeof parsed.toneTiming === 'string' ? parsed.toneTiming : DEFAULT_AUDIO_CONFIG.toneTiming;
+                state.settings.squelchFx = typeof parsed.squelchFx === 'boolean' ? parsed.squelchFx : DEFAULT_AUDIO_CONFIG.squelchFx;
+
+                applyAudioSettingsToUi();
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function applyAudioSettingsToUi() {
+            const rxVolPct = Math.round(state.settings.rxVolume * 100);
+            const micGainPct = Math.round(state.settings.micGain * 100);
+            const jitterMs = state.settings.jitterBufferMs;
+
+            const sliderRx = document.getElementById('slider-rx-vol');
+            const sliderMic = document.getElementById('slider-mic-gain');
+            const sliderBuf = document.getElementById('slider-jitter-buf');
+            const optComp = document.getElementById('opt-tx-compressor');
+            const optBeep = document.getElementById('opt-roger-beep');
+            const selTiming = document.getElementById('select-tone-timing');
+            const selTone = document.getElementById('select-roger-tone');
+            const optSquelch = document.getElementById('opt-squelch-fx');
+
+            if (sliderRx) sliderRx.value = rxVolPct;
+            if (sliderMic) sliderMic.value = micGainPct;
+            if (sliderBuf) sliderBuf.value = jitterMs;
+            if (optComp) optComp.checked = state.settings.txCompressor;
+            if (optBeep) optBeep.checked = state.settings.rogerBeep;
+            if (selTiming) selTiming.value = state.settings.toneTiming;
+            if (selTone) selTone.value = state.settings.rogerTone;
+            if (optSquelch) optSquelch.checked = state.settings.squelchFx;
+
+            const valRx = document.getElementById('val-rx-vol');
+            const valMic = document.getElementById('val-mic-gain');
+            const valBuf = document.getElementById('val-jitter-buf');
+            const jitterStatus = document.getElementById('jitter-status-text');
+
+            if (valRx) valRx.textContent = `${rxVolPct}%`;
+            if (valMic) valMic.textContent = `${micGainPct}%`;
+            if (valBuf) valBuf.textContent = `${jitterMs} ms`;
+            if (jitterStatus) jitterStatus.textContent = `Buffer: ${jitterMs} ms`;
+
+            ['edge', '3g', 'hd'].forEach(key => {
+                const btn = document.getElementById(`codec-${key}`);
+                if (!btn) return;
+                if (key === state.codecMode) {
+                    btn.className = 'py-2 px-1 rounded-lg border border-sky-500 bg-sky-500/15 text-sky-300 text-[11px] font-semibold text-center transition';
+                } else {
+                    btn.className = 'py-2 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 text-[11px] font-semibold text-center transition';
+                }
+            });
+
+            const footerTag = document.getElementById('footer-codec-tag');
+            if (footerTag && CODEC_CONFIGS[state.codecMode]) {
+                footerTag.textContent = CODEC_CONFIGS[state.codecMode].shortTag;
+            }
+
+            if (micGainNode) micGainNode.gain.value = state.settings.micGain;
+            if (rxMasterGain) rxMasterGain.gain.value = state.settings.rxVolume;
+            applyCompressorSettings();
+        }
+
+        function resetDefaultAudioSettings() {
+            state.codecMode = DEFAULT_AUDIO_CONFIG.codecMode;
+            state.settings = {
+                rxVolume: DEFAULT_AUDIO_CONFIG.rxVolume,
+                micGain: DEFAULT_AUDIO_CONFIG.micGain,
+                jitterBufferMs: DEFAULT_AUDIO_CONFIG.jitterBufferMs,
+                txCompressor: DEFAULT_AUDIO_CONFIG.txCompressor,
+                rogerBeep: DEFAULT_AUDIO_CONFIG.rogerBeep,
+                rogerTone: DEFAULT_AUDIO_CONFIG.rogerTone,
+                toneTiming: DEFAULT_AUDIO_CONFIG.toneTiming,
+                squelchFx: DEFAULT_AUDIO_CONFIG.squelchFx
+            };
+            txAccumChunks = [];
+            txAccumLength = 0;
+            applyAudioSettingsToUi();
+            saveAudioSettings(false);
+            showToast('Setelan audio dikembalikan ke pengaturan awal.', 'info');
+        }
+
         function saveCallerId() {
             const input = document.getElementById('my-caller-id');
             const val = (input.value || '').trim().toUpperCase().replace(/\s+/g, '-');
             state.callerId = val || 'RGR-USER';
             input.value = state.callerId;
             safeStorageSet(STORAGE_KEYS.CALLER_ID, state.callerId);
+            saveAudioSettings(false);
             publishPresence();
             renderRoomPeersUi();
             showToast(`Caller ID diubah: ${state.callerId}`, 'info');
@@ -1448,6 +1357,7 @@
 
             const footerTag = document.getElementById('footer-codec-tag');
             if (footerTag) footerTag.textContent = CODEC_CONFIGS[mode].shortTag;
+            saveAudioSettings(false);
             showToast(`Mode sinyal: ${CODEC_CONFIGS[mode].shortTag}`, 'info');
         }
 
@@ -1473,6 +1383,7 @@
             if (micGainNode) micGainNode.gain.value = state.settings.micGain;
             if (rxMasterGain) rxMasterGain.gain.value = state.settings.rxVolume;
             applyCompressorSettings();
+            saveAudioSettings(false);
         }
 
         // ==========================================
