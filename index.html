@@ -231,7 +231,7 @@
                     <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-800/80">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span id="display-room-tag" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">UMUM</span>
-                            <span id="display-room-freq" class="text-xs font-mono font-bold text-gray-200 truncate">156.450 Khz</span>
+                            <span id="display-room-freq" class="text-xs font-mono font-bold text-gray-200 truncate">156.450 MHz</span>
                             <span id="display-room-access" class="hidden px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">MONITOR</span>
                         </div>
                         <div id="transceiver-state-pill" class="px-2 py-0.5 rounded-md bg-gray-900 border border-gray-700 flex items-center gap-1.5 shrink-0">
@@ -513,7 +513,7 @@
         const DEFAULT_AUDIO_CONFIG = {
             codecMode: '3g',
             rxVolume: 0.90,
-            micGain: 1.25,
+            micGain: 1.00,
             jitterBufferMs: 260,
             txCompressor: true,
             rogerBeep: true,
@@ -1051,7 +1051,7 @@
                 const count = getPeersInRoom(room.id).length;
                 const opt = document.createElement('option');
                 opt.value = room.id;
-                opt.textContent = `${room.name} (${room.freq || '156.450 Khz'}) [${count}]`;
+                opt.textContent = `${room.name} (${room.freq || '156.450 MHz'}) [${count}]`;
                 if (room.id === state.activeRoomId) {
                     opt.selected = true;
                 }
@@ -1163,7 +1163,7 @@
             renderRoomDropdown();
             renderRoomPeersUi();
             publishPresence();
-            setFooterStatus(`Saluran: ${room.name} (${room.freq || '156.450 Khz'})`);
+            setFooterStatus(`Saluran: ${room.name} (${room.freq || '156.450 MHz'})`);
         }
 
         function updateActiveRoomDisplay() {
