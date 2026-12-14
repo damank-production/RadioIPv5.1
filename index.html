@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#090D16">
-    <title>RGR COMMUNITY // HT User Portable</title>
+    <title>RGR COMMUNITY // HT User Portable (Simplex)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- MQTT.js untuk Komunikasi Real-Time Antar-Perangkat (WSS) -->
@@ -31,6 +31,7 @@
                     boxShadow: {
                         'ptt-idle': '0 10px 24px -4px rgba(0, 0, 0, 0.75), inset 0 2px 3px rgba(255, 255, 255, 0.14)',
                         'ptt-active': '0 0 32px rgba(239, 68, 68, 0.65), inset 0 4px 10px rgba(0, 0, 0, 0.6)',
+                        'ptt-busy': '0 0 20px rgba(245, 158, 11, 0.25), inset 0 2px 6px rgba(0, 0, 0, 0.75)',
                         'led-tx': '0 0 8px rgba(239, 68, 68, 0.9)',
                         'led-rx': '0 0 8px rgba(16, 185, 129, 0.9)',
                     }
@@ -104,7 +105,7 @@
                     </svg>
                 </div>
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-widest bg-sky-500/15 text-sky-400 border border-sky-500/30 mb-1.5">
-                    PORTABLE USER HT
+                    PORTABLE USER HT &bull; SIMPLEX
                 </span>
                 <h1 class="text-xl font-extrabold tracking-wide text-white">RGR COMMUNITY</h1>
                 <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Masukkan Username untuk bergabung ke saluran komunikasi</p>
@@ -137,7 +138,7 @@
                             <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <span>Username berfungsi sebagai Caller-ID saat berkomunikasi</span>
+                            <span>Mode Simpleks: Bicara bergantian (PTT terkunci saat saluran sibuk)</span>
                         </p>
                     </div>
 
@@ -152,7 +153,7 @@
 
             <!-- Footer Info Layar Login -->
             <div class="text-center text-[10px] font-mono text-gray-500 pb-2">
-                <span>RGR COMMUNITY &bull; PUSH-TO-TALK PORTABLE</span>
+                <span>RGR COMMUNITY &bull; SIMPLEX PUSH-TO-TALK</span>
             </div>
         </section>
 
@@ -180,7 +181,7 @@
                     </div>
                     <div class="min-w-0">
                         <h1 class="font-extrabold text-xs sm:text-sm tracking-wide text-white truncate">RGR COMMUNITY</h1>
-                        <p class="text-[10px] font-mono text-sky-400 truncate">PORTABLE USER HT</p>
+                        <p class="text-[10px] font-mono text-sky-400 truncate">HT SIMPLEX &bull; BERGANTIAN</p>
                     </div>
                 </div>
 
@@ -288,7 +289,7 @@
                     </div>
                 </div>
 
-                <!-- TOMBOL BESAR PUSH-TO-TALK (PTT) -->
+                <!-- TOMBOL BESAR PUSH-TO-TALK (PTT) SIMPLEKS -->
                 <div class="flex items-center justify-center py-1">
                     <div id="ptt-outer-ring" class="w-40 h-40 rounded-full bg-gradient-to-b from-gray-800 to-gray-950 p-3 border border-gray-700/80 shadow-2xl flex items-center justify-center transition-all duration-150">
                         <button
@@ -298,12 +299,15 @@
                             class="w-full h-full rounded-full bg-gradient-to-b from-gray-700 via-gray-800 to-gray-900 border-2 border-gray-600 shadow-ptt-idle flex flex-col items-center justify-center gap-1 text-center cursor-pointer active:scale-95 transition-all duration-100 focus:outline-none touch-none"
                         >
                             <div id="ptt-icon-wrap" class="w-11 h-11 rounded-full bg-gray-900/85 border border-gray-700 flex items-center justify-center text-gray-200 transition-colors">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg id="ptt-icon-mic" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                                </svg>
+                                <svg id="ptt-icon-lock" class="w-6 h-6 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                 </svg>
                             </div>
                             <span id="ptt-main-label" class="font-extrabold text-sm tracking-wider text-white">TEKAN PTT</span>
-                            <span id="ptt-sub-label" class="text-[9px] font-mono text-gray-400">TAHAN BICARA</span>
+                            <span id="ptt-sub-label" class="text-[9px] font-mono text-gray-400 truncate max-w-[116px]">TAHAN BICARA</span>
                         </button>
                     </div>
                 </div>
@@ -312,7 +316,7 @@
                 <div class="grid grid-cols-2 gap-2.5">
                     <button type="button" id="btn-ptt-latch" onclick="togglePttLatch()" class="min-h-[44px] px-3 py-2 rounded-xl bg-chassis hover:bg-gray-800 border border-gray-800 flex items-center justify-center gap-2 text-xs font-semibold text-gray-200 transition">
                         <span id="latch-dot" class="w-2 h-2 rounded-full bg-gray-600 shrink-0"></span>
-                        <span>Kunci PTT</span>
+                        <span id="latch-label">Kunci PTT</span>
                     </button>
 
                     <button type="button" onclick="toggleAudioDrawer(true)" class="min-h-[44px] px-3 py-2 rounded-xl bg-chassis hover:bg-gray-800 border border-gray-800 flex items-center justify-center gap-2 text-xs font-semibold text-sky-400 transition">
@@ -329,9 +333,14 @@
                 <div id="last-activity-text" class="text-gray-400 truncate flex-1">
                     Siap berkomunikasi di LOBBY UTAMA
                 </div>
-                <span id="footer-codec-tag" class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[9px] shrink-0">
-                    3G 32k
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-bold">
+                        SIMPLEX
+                    </span>
+                    <span id="footer-codec-tag" class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[9px]">
+                        3G 32k
+                    </span>
+                </div>
             </footer>
         </div>
     </div>
@@ -483,13 +492,13 @@
                     </div>
                 </div>
 
-                <!-- Kode Grup Jaringan -->
+                <!-- Kode Grup Jaringan (Sama dengan index.html) -->
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5">
                     <span class="text-[10px] font-mono uppercase text-gray-400">Kode Grup Jaringan</span>
                     <div class="flex items-center gap-2">
-                        <input type="text" id="network-code-input" maxlength="20" value="RGR-COMMUNITY-01" class="flex-1 min-w-0 bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-400 uppercase focus:outline-none focus:border-sky-500">
+                        <input type="text" id="network-code-input" maxlength="24" value="RGR-COMMUNITY-01" class="flex-1 min-w-0 bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-400 uppercase focus:outline-none focus:border-sky-500">
                         <button type="button" onclick="applyNetworkCode()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0">
-                            Gabung
+                            Hubungkan
                         </button>
                     </div>
                 </div>
@@ -499,7 +508,7 @@
 
     <script>
         // ==========================================
-        // 1. KONFIGURASI & STATE USER HANDHELD HT
+        // 1. KONFIGURASI & STATE USER HANDHELD HT (SIMPLEX)
         // ==========================================
         const STORAGE_KEYS = {
             ROOMS: 'rgr_ptt_rooms_v3',
@@ -540,10 +549,15 @@
             hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 1600 }
         };
 
+        // Server Broker WSS yang sama persis dengan index.html
         const BROKER_ENDPOINTS = [
             'wss://broker.emqx.io:8084/mqtt',
             'wss://broker.hivemq.com:8884/mqtt'
         ];
+
+        // Batas keamanan transmisi tunggal (Time-Out Timer / TOT) dan watchdog RX putus
+        const SIMPLEX_MAX_TX_MS = 60000;      // Maksimal 60 detik bicara terus-menerus
+        const SIMPLEX_RX_TIMEOUT_MS = 4000;   // Otomatis buka kunci PTT jika pengirim hilang > 4 detik
 
         const myClientUid = 'u_' + Math.random().toString(36).substring(2, 10);
         const textEncoder = new TextEncoder();
@@ -559,6 +573,12 @@
             isTxActive: false,
             isTxLatched: false,
             isRxActive: false,
+            // State kontrol lantai bicara simpleks (Floor Control / Busy Channel Lockout)
+            activeSpeakerUid: null,
+            activeSpeakerName: '',
+            lastRxActivityAt: 0,
+            txStartTimestamp: 0,
+            lastBusyToastAt: 0,
             audioReady: false,
             micAvailable: false,
             codecMode: '3g',
@@ -595,6 +615,7 @@
         let txAccumChunks = [];
         let txAccumLength = 0;
         let txSeqNumber = 0;
+        let txMaxDurationTimeout = null;
 
         // RX Jitter Buffer & Telemetry
         let rxNextPlayTime = 0;
@@ -606,41 +627,64 @@
         let mqttClient = null;
         let mqttConnected = false;
         let brokerIndex = 0;
+        let brokerWatchdogTimer = null;
         let radioChannel = null;
         let presenceInterval = null;
         let peerCleanupInterval = null;
         let wakeLockObj = null;
 
+        function getBaseTopic() {
+            return `rgrcommunity/v2/${state.networkCode}`;
+        }
+
+        function getFirstAvailableStorage(keys) {
+            for (let i = 0; i < keys.length; i++) {
+                const val = safeStorageGet(keys[i]);
+                if (val !== null && val !== undefined && val !== '') {
+                    return val;
+                }
+            }
+            return null;
+        }
+
         // ==========================================
-        // 2. INISIALISASI ANTARMUKA & LOGIN USERNAME
+        // 2. INISIALISASI HALAMAN LOGIN & TRANSISI KONSOL HT
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
-            buildLedBars();
+            buildLedSegments();
             loadPersistedState();
-            renderRoomDropdown();
-            updateActiveRoomDisplay();
-            renderRoomPeersUi();
             setupPttControls();
-            setupAudioUnlockOnGesture();
-            setupLocalBroadcastChannel();
+            initLocalBroadcastChannel();
             startMeterAnimationLoop();
 
-            // Pembersihan otomatis peer yang sudah offline > 30 detik
             peerCleanupInterval = setInterval(() => {
                 if (!state.isLoggedIn) return;
                 const now = Date.now();
                 let changed = false;
+
+                // 1. Bersihkan daftar peer yang sudah offline > 35 detik
                 Object.keys(state.onlinePeers).forEach(uid => {
-                    if (now - state.onlinePeers[uid].lastSeen >= 30000) {
+                    if (now - state.onlinePeers[uid].lastSeen > 35000) {
                         delete state.onlinePeers[uid];
                         changed = true;
                     }
                 });
+
+                // 2. Watchdog RX Simpleks: jika saluran sibuk tapi tidak ada paket audio > 4 detik
+                if (state.isRxActive && state.lastRxActivityAt > 0 && (now - state.lastRxActivityAt > SIMPLEX_RX_TIMEOUT_MS)) {
+                    clearTimeout(rxEndDelayTimeout);
+                    const lastSpeaker = state.activeSpeakerName || 'UNIT';
+                    setIncomingRxState(false, null);
+                    setFooterStatus(`Saluran bebas • Sinyal ${lastSpeaker} selesai`);
+                    changed = true;
+                }
+
                 if (changed) {
                     renderRoomDropdown();
                     renderRoomPeersUi();
+                    updatePttLockState();
                 }
-            }, 4000);
+            }, 1000);
         });
 
         function safeStorageGet(key) {
@@ -673,18 +717,16 @@
             enterMainConsole(username);
         }
 
-        async function enterMainConsole(username) {
-            // Username otomatis dipakai sebagai Caller ID saat berkomunikasi
-            state.callerId = username;
+        function enterMainConsole(username) {
             state.isLoggedIn = true;
+            state.callerId = username;
+            safeStorageSet(STORAGE_KEYS.CALLER_ID, username);
 
-            safeStorageSet(STORAGE_KEYS.CALLER_ID, state.callerId);
-            document.getElementById('my-caller-id').value = state.callerId;
+            const callerInput = document.getElementById('my-caller-id');
+            if (callerInput) callerInput.value = username;
 
-            // Pulihkan setelan audio yang pernah disimpan oleh username ini
-            const hasSavedAudio = loadSavedAudioSettings(state.callerId);
+            loadSavedAudioSettings(username);
 
-            // Tampilkan layar utama HT & sembunyikan layar login
             document.getElementById('login-screen').classList.add('hidden');
             const mainApp = document.getElementById('ht-main-app');
             mainApp.classList.remove('hidden');
@@ -693,29 +735,28 @@
             renderRoomDropdown();
             updateActiveRoomDisplay();
             renderRoomPeersUi();
-
-            // Hubungkan ke jaringan real-time & aktifkan audio tanpa menghambat transisi halaman
+            updatePttLockState();
             connectMqttNetwork();
-            requestScreenWakeLock();
-            initAudioSystem(false).catch(() => {});
+
+            if ('wakeLock' in navigator) {
+                navigator.wakeLock.request('screen').then(wl => { wakeLockObj = wl; }).catch(() => {});
+            }
 
             const activeRoom = state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0];
-            setFooterStatus(`Caller ID: ${state.callerId} • ${activeRoom ? activeRoom.name : 'LOBBY UTAMA'}`);
-            showToast(
-                hasSavedAudio
-                    ? `Selamat datang, ${state.callerId}! Setelan audio dipulihkan.`
-                    : `Selamat datang, ${state.callerId}! Siap berkomunikasi.`,
-                'success'
-            );
+            setFooterStatus(`Unit ${username} siap di ${activeRoom ? activeRoom.name : 'LOBBY UTAMA'}`);
+            showToast(`Selamat datang, ${username}! Mode Simpleks aktif.`, 'success');
         }
 
         function logoutUserSession() {
             if (state.isTxActive) stopTx();
-            if (state.isTxLatched) togglePttLatch();
-            saveAudioSettings(false);
-            state.isLoggedIn = false;
-            state.onlinePeers = {};
+            if (state.isTxLatched) resetPttLatchUi();
+            clearTimeout(rxEndDelayTimeout);
+            setIncomingRxState(false, null);
 
+            if (brokerWatchdogTimer) {
+                clearTimeout(brokerWatchdogTimer);
+                brokerWatchdogTimer = null;
+            }
             if (presenceInterval) {
                 clearInterval(presenceInterval);
                 presenceInterval = null;
@@ -726,77 +767,45 @@
             }
             mqttConnected = false;
 
-            const loginUser = document.getElementById('login-username');
-            if (loginUser) loginUser.value = state.callerId;
+            if (wakeLockObj) {
+                try { wakeLockObj.release(); } catch (e) {}
+                wakeLockObj = null;
+            }
+
+            state.isLoggedIn = false;
+            state.onlinePeers = {};
 
             const mainApp = document.getElementById('ht-main-app');
             mainApp.classList.add('hidden');
             mainApp.classList.remove('flex');
             document.getElementById('login-screen').classList.remove('hidden');
 
-            showToast('Keluar dari unit. Masukkan Username untuk masuk kembali.', 'info');
+            const loginInput = document.getElementById('login-username');
+            if (loginInput) {
+                loginInput.value = state.callerId !== 'RGR-USER' ? state.callerId : '';
+                loginInput.focus();
+            }
         }
 
-        function setupAudioUnlockOnGesture() {
-            const unlock = () => {
-                if (!audioCtx) {
-                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    if (AudioContextClass) {
-                        audioCtx = new AudioContextClass();
-                    }
-                }
-                if (audioCtx && !rxMasterGain) {
-                    rxMasterGain = audioCtx.createGain();
-                    rxMasterGain.gain.value = state.settings.rxVolume;
-                    rxAnalyser = audioCtx.createAnalyser();
-                    rxAnalyser.fftSize = 256;
-                    rxAnalyser.smoothingTimeConstant = 0.45;
-                    rxMasterGain.connect(rxAnalyser);
-                    rxAnalyser.connect(audioCtx.destination);
-                }
-                if (audioCtx && audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(() => {});
-                }
-            };
-            window.addEventListener('pointerdown', unlock, { passive: true });
-            window.addEventListener('keydown', unlock, { passive: true });
-        }
-
-        async function requestScreenWakeLock() {
-            try {
-                if ('wakeLock' in navigator && !wakeLockObj) {
-                    wakeLockObj = await navigator.wakeLock.request('screen');
-                    wakeLockObj.addEventListener('release', () => {
-                        wakeLockObj = null;
-                    });
-                }
-            } catch (e) {}
-        }
-
-        function buildLedBars() {
-            const bars = [
-                { id: 'tx-led-bar', prefix: 'tx' },
-                { id: 'rx-led-bar', prefix: 'rx' }
-            ];
-            bars.forEach(({ id, prefix }) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.innerHTML = '';
+        function buildLedSegments() {
+            ['tx', 'rx'].forEach(type => {
+                const bar = document.getElementById(`${type}-led-bar`);
+                if (!bar) return;
+                bar.innerHTML = '';
                 for (let i = 0; i < 16; i++) {
                     const seg = document.createElement('div');
-                    seg.id = `${prefix}-seg-${i}`;
+                    seg.id = `${type}-seg-${i}`;
                     seg.className = 'h-full rounded-[2px] bg-gray-800/70 transition-all duration-75';
-                    el.appendChild(seg);
+                    bar.appendChild(seg);
                 }
             });
         }
 
         function normalizeRoomFreq(rooms) {
-            if (!Array.isArray(rooms)) return [];
-            return rooms.map(room => ({
-                ...room,
-                freq: room.freq
-                    ? String(room.freq).replace(/khz/gi, 'MHz').replace(/mhz/gi, 'MHz')
+            return rooms.map(r => ({
+                ...r,
+                freq: typeof r.freq === 'string'
+                    ? r.freq.replace(/khz/gi, 'MHz')
                     : '156.450 MHz'
             }));
         }
@@ -806,21 +815,38 @@
             const urlGroup = urlParams.get('group');
             const urlRoom = urlParams.get('room');
 
-            const savedNet = urlGroup || safeStorageGet(STORAGE_KEYS.NETWORK_CODE) || 'RGR-COMMUNITY-01';
+            const savedNet = urlGroup || getFirstAvailableStorage([
+                STORAGE_KEYS.NETWORK_CODE,
+                'rgr_ptt_net_code_v2',
+                'rgr_ptt_net_code_v1',
+                'rgr_ptt_net_code'
+            ]) || 'RGR-COMMUNITY-01';
             state.networkCode = sanitizeNetworkCode(savedNet);
-            document.getElementById('network-code-input').value = state.networkCode;
+            safeStorageSet(STORAGE_KEYS.NETWORK_CODE, state.networkCode);
 
-            const savedCaller = safeStorageGet(STORAGE_KEYS.CALLER_ID) || '';
+            const drawerNetEl = document.getElementById('network-code-input');
+            if (drawerNetEl) drawerNetEl.value = state.networkCode;
+
+            const savedCaller = getFirstAvailableStorage([
+                STORAGE_KEYS.CALLER_ID,
+                'rgr_ptt_caller_id_v2',
+                'rgr_ptt_caller_id_v1',
+                'rgr_ptt_caller_id'
+            ]) || '';
             state.callerId = savedCaller || 'RGR-USER';
             document.getElementById('my-caller-id').value = state.callerId;
             const loginUserEl = document.getElementById('login-username');
             if (loginUserEl && savedCaller) loginUserEl.value = savedCaller;
 
-            // Pulihkan setelan audio tersimpan saat halaman dibuka
             loadSavedAudioSettings(savedCaller || null);
 
             try {
-                const rawRooms = safeStorageGet(STORAGE_KEYS.ROOMS);
+                const rawRooms = getFirstAvailableStorage([
+                    STORAGE_KEYS.ROOMS,
+                    'rgr_ptt_rooms_v2',
+                    'rgr_ptt_rooms_v1',
+                    'rgr_ptt_rooms'
+                ]);
                 const parsed = rawRooms ? JSON.parse(rawRooms) : null;
                 state.rooms = (Array.isArray(parsed) && parsed.length > 0)
                     ? normalizeRoomFreq(parsed)
@@ -830,7 +856,11 @@
                 state.rooms = JSON.parse(JSON.stringify(DEFAULT_ROOMS));
             }
 
-            const savedActiveRoom = urlRoom || safeStorageGet(STORAGE_KEYS.ACTIVE_ROOM);
+            const savedActiveRoom = urlRoom || getFirstAvailableStorage([
+                STORAGE_KEYS.ACTIVE_ROOM,
+                'rgr_ptt_active_room_v2',
+                'rgr_ptt_active_room_v1'
+            ]);
             if (savedActiveRoom) {
                 if (state.rooms.some(r => r.id === savedActiveRoom)) {
                     state.activeRoomId = savedActiveRoom;
@@ -853,8 +883,7 @@
                 rogerBeep: state.settings.rogerBeep,
                 rogerTone: state.settings.rogerTone,
                 toneTiming: state.settings.toneTiming,
-                squelchFx: state.settings.squelchFx,
-                savedAt: Date.now()
+                squelchFx: state.settings.squelchFx
             };
             const jsonStr = JSON.stringify(payload);
             safeStorageSet(STORAGE_KEYS.AUDIO_SETTINGS_LAST, jsonStr);
@@ -869,9 +898,8 @@
                 const mm = String(now.getMinutes()).padStart(2, '0');
                 statusEl.textContent = `Tersimpan (${hh}:${mm})`;
             }
-
             if (showFeedback) {
-                showToast(`Setelan audio untuk ${state.callerId} berhasil disimpan!`, 'success');
+                showToast('Setelan audio berhasil disimpan!', 'success');
             }
         }
 
@@ -1158,6 +1186,10 @@
 
         function selectRoom(roomId) {
             if (state.isTxActive) stopTx();
+            if (state.isTxLatched) resetPttLatchUi();
+            clearTimeout(rxEndDelayTimeout);
+            setIncomingRxState(false, null);
+
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
 
@@ -1166,15 +1198,17 @@
             safeStorageSet(STORAGE_KEYS.ACTIVE_ROOM, room.id);
 
             if (mqttClient && mqttConnected && prevRoomId !== room.id) {
-                mqttClient.unsubscribe(`rgrcommunity/v2/${state.networkCode}/signal/${prevRoomId}`);
-                mqttClient.unsubscribe(`rgrcommunity/v2/${state.networkCode}/audio/${prevRoomId}`);
-                mqttClient.subscribe(`rgrcommunity/v2/${state.networkCode}/signal/${room.id}`);
-                mqttClient.subscribe(`rgrcommunity/v2/${state.networkCode}/audio/${room.id}`);
+                const baseTopic = getBaseTopic();
+                mqttClient.unsubscribe(`${baseTopic}/signal/${prevRoomId}`);
+                mqttClient.unsubscribe(`${baseTopic}/audio/${prevRoomId}`);
+                mqttClient.subscribe(`${baseTopic}/signal/${room.id}`);
+                mqttClient.subscribe(`${baseTopic}/audio/${room.id}`);
             }
 
             updateActiveRoomDisplay();
             renderRoomDropdown();
             renderRoomPeersUi();
+            updatePttLockState();
             publishPresence();
             setFooterStatus(`Saluran: ${room.name} (${room.freq || '156.450 MHz'})`);
         }
@@ -1193,6 +1227,7 @@
                     accessEl.classList.add('hidden');
                 }
             }
+            updatePttLockState();
         }
 
         function showBroadcastBanner(text) {
@@ -1251,7 +1286,7 @@
                 state.audioReady = true;
                 updateMicButtonUi(true);
                 if (showFeedback) {
-                    showToast('Mikrofon aktif! Tahan PTT untuk berbicara.', 'success');
+                    showToast('Mikrofon aktif! Tahan PTT saat saluran kosong.', 'success');
                 }
                 return true;
             } catch (err) {
@@ -1327,7 +1362,8 @@
                 silentSink.connect(audioCtx.destination);
 
                 pcmProcessor.onaudioprocess = (e) => {
-                    if (!state.isTxActive || !state.micAvailable) return;
+                    // Dalam mode simpleks, hanya kirim audio jika kita memegang lantai bicara (TX aktif & RX tidak aktif)
+                    if (!state.isTxActive || state.isRxActive || !state.micAvailable) return;
                     const inputData = e.inputBuffer.getChannelData(0);
                     handleCapturedMicSamples(inputData, audioCtx.sampleRate);
                 };
@@ -1596,7 +1632,7 @@
             packet.set(payloadBytes, headerLen);
 
             if (mqttClient && mqttConnected) {
-                mqttClient.publish(`rgrcommunity/v2/${state.networkCode}/audio/${state.activeRoomId}`, packet, { qos: 0 });
+                mqttClient.publish(`${getBaseTopic()}/audio/${state.activeRoomId}`, packet, { qos: 0 });
             }
 
             if (radioChannel) {
@@ -1621,6 +1657,14 @@
 
             const senderUid = textDecoder.decode(bytes.subarray(6, 6 + uidLen));
             if (senderUid === myClientUid) return;
+
+            // Mode Simpleks: jika kita sedang memegang kendali TX dan belum mengalah, abaikan paket luar
+            if (state.isTxActive) return;
+
+            // Jika sudah ada pembicara lain yang aktif di saluran ini, tolak interferensi dari unit ketiga
+            if (state.isRxActive && state.activeSpeakerUid && state.activeSpeakerUid !== senderUid) {
+                return;
+            }
 
             const callerLen = bytes[6 + uidLen];
             const payloadOffset = 7 + uidLen + callerLen;
@@ -1648,10 +1692,11 @@
                 }
             }
             lastPacketArrivalMs = nowMs;
+            state.lastRxActivityAt = Date.now();
 
             clearTimeout(rxEndDelayTimeout);
-            if (!state.isRxActive) {
-                setIncomingRxState(true, callerId);
+            if (!state.isRxActive || state.activeSpeakerUid !== senderUid) {
+                setIncomingRxState(true, callerId, senderUid);
             }
 
             let decodedSamples;
@@ -1716,24 +1761,178 @@
         }
 
         // ==========================================
-        // 6. KONTROL TOMBOL PTT (SENTUH, KLIK & SPASI)
+        // 6. KONTROL TOMBOL PTT SIMPLEKS (BUSY CHANNEL LOCKOUT)
         // ==========================================
+        function getChannelBusyInfo() {
+            if (state.isRxActive) {
+                return {
+                    busy: true,
+                    speakerName: state.activeSpeakerName || 'UNIT LAIN',
+                    speakerUid: state.activeSpeakerUid
+                };
+            }
+
+            const now = Date.now();
+            const peers = Object.entries(state.onlinePeers);
+            for (let i = 0; i < peers.length; i++) {
+                const [uid, info] = peers[i];
+                if (
+                    uid !== myClientUid &&
+                    info.roomId === state.activeRoomId &&
+                    info.status === 'TX' &&
+                    (now - info.lastSeen < 15000)
+                ) {
+                    return {
+                        busy: true,
+                        speakerName: info.callerId || 'UNIT LAIN',
+                        speakerUid: uid
+                    };
+                }
+            }
+
+            return { busy: false, speakerName: '', speakerUid: null };
+        }
+
+        function handleBlockedPttAttempt(speakerName) {
+            const now = Date.now();
+            if (now - state.lastBusyToastAt > 1200) {
+                state.lastBusyToastAt = now;
+                playBusyTone();
+                showToast(`Saluran sibuk! ${speakerName} sedang berbicara. Harap bergantian.`, 'error');
+            }
+        }
+
+        function updatePttLockState() {
+            const btn = document.getElementById('btn-ptt');
+            const ring = document.getElementById('ptt-outer-ring');
+            const iconWrap = document.getElementById('ptt-icon-wrap');
+            const iconMic = document.getElementById('ptt-icon-mic');
+            const iconLock = document.getElementById('ptt-icon-lock');
+            const mainLabel = document.getElementById('ptt-main-label');
+            const subLabel = document.getElementById('ptt-sub-label');
+            const latchBtn = document.getElementById('btn-ptt-latch');
+
+            if (!btn || !mainLabel || !subLabel) return;
+
+            // Jika kita sendiri yang sedang ON AIR (TX)
+            if (state.isTxActive) {
+                btn.disabled = false;
+                btn.setAttribute('aria-disabled', 'false');
+                btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-red-600 via-red-700 to-red-900 border-2 border-red-400 shadow-ptt-active flex flex-col items-center justify-center gap-1 text-center cursor-pointer scale-95 transition-all duration-100 focus:outline-none touch-none';
+                ring.className = 'w-40 h-40 rounded-full bg-gradient-to-b from-gray-800 to-gray-950 p-3 border border-red-500/70 shadow-2xl flex items-center justify-center transition-all duration-150';
+                iconWrap.className = 'w-11 h-11 rounded-full bg-red-950/80 border border-red-400 flex items-center justify-center text-white animate-pulse';
+                if (iconMic) iconMic.classList.remove('hidden');
+                if (iconLock) iconLock.classList.add('hidden');
+                mainLabel.textContent = 'ON AIR';
+                mainLabel.className = 'font-extrabold text-sm tracking-wider text-white';
+                subLabel.textContent = state.isTxLatched ? 'TERKUNCI' : 'LEPAS SELESAI';
+                subLabel.className = 'text-[9px] font-mono text-red-200 truncate max-w-[116px]';
+
+                if (latchBtn) {
+                    latchBtn.disabled = false;
+                    latchBtn.classList.remove('opacity-45', 'cursor-not-allowed');
+                }
+                return;
+            }
+
+            // Cek apakah saluran sedang dipakai lawan bicara (Busy Channel Lockout)
+            const busyInfo = getChannelBusyInfo();
+            if (busyInfo.busy) {
+                btn.disabled = true;
+                btn.setAttribute('aria-disabled', 'true');
+                btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-gray-800 via-gray-900 to-gray-950 border-2 border-amber-500/60 shadow-ptt-busy flex flex-col items-center justify-center gap-1 text-center cursor-not-allowed opacity-90 transition-all duration-150 focus:outline-none touch-none';
+                ring.className = 'w-40 h-40 rounded-full bg-gradient-to-b from-amber-950/40 to-gray-950 p-3 border border-amber-500/45 shadow-2xl flex items-center justify-center transition-all duration-150';
+                iconWrap.className = 'w-11 h-11 rounded-full bg-amber-950/70 border border-amber-500/50 flex items-center justify-center text-amber-400';
+                if (iconMic) iconMic.classList.add('hidden');
+                if (iconLock) iconLock.classList.remove('hidden');
+                mainLabel.textContent = 'SIBUK (RX)';
+                mainLabel.className = 'font-extrabold text-xs sm:text-sm tracking-wider text-amber-300';
+                subLabel.textContent = `GILIRAN: ${busyInfo.speakerName}`;
+                subLabel.className = 'text-[9px] font-mono text-amber-400/90 truncate max-w-[118px]';
+
+                if (latchBtn) {
+                    latchBtn.disabled = true;
+                    latchBtn.classList.add('opacity-45', 'cursor-not-allowed');
+                }
+                return;
+            }
+
+            // Cek jika room berstatus MONITOR ONLY
+            const activeRoom = state.rooms.find(r => r.id === state.activeRoomId);
+            if (activeRoom && activeRoom.access === 'MONITOR') {
+                btn.disabled = true;
+                btn.setAttribute('aria-disabled', 'true');
+                btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-gray-800 via-gray-900 to-gray-950 border-2 border-gray-700 flex flex-col items-center justify-center gap-1 text-center cursor-not-allowed opacity-75 transition-all duration-150 focus:outline-none touch-none';
+                ring.className = 'w-40 h-40 rounded-full bg-gradient-to-b from-gray-800 to-gray-950 p-3 border border-gray-700/80 shadow-2xl flex items-center justify-center transition-all duration-150';
+                iconWrap.className = 'w-11 h-11 rounded-full bg-gray-900 border border-gray-700 flex items-center justify-center text-gray-400';
+                if (iconMic) iconMic.classList.add('hidden');
+                if (iconLock) iconLock.classList.remove('hidden');
+                mainLabel.textContent = 'MONITOR';
+                mainLabel.className = 'font-extrabold text-sm tracking-wider text-gray-300';
+                subLabel.textContent = 'HANYA DENGAR';
+                subLabel.className = 'text-[9px] font-mono text-gray-400 truncate max-w-[116px]';
+
+                if (latchBtn) {
+                    latchBtn.disabled = true;
+                    latchBtn.classList.add('opacity-45', 'cursor-not-allowed');
+                }
+                return;
+            }
+
+            // Saluran kosong / bebas: PTT siap ditekan (STANDBY)
+            btn.disabled = false;
+            btn.setAttribute('aria-disabled', 'false');
+            btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-gray-700 via-gray-800 to-gray-900 border-2 border-gray-600 shadow-ptt-idle flex flex-col items-center justify-center gap-1 text-center cursor-pointer active:scale-95 transition-all duration-100 focus:outline-none touch-none';
+            ring.className = 'w-40 h-40 rounded-full bg-gradient-to-b from-gray-800 to-gray-950 p-3 border border-gray-700/80 shadow-2xl flex items-center justify-center transition-all duration-150';
+            iconWrap.className = 'w-11 h-11 rounded-full bg-gray-900/85 border border-gray-700 flex items-center justify-center text-gray-200 transition-colors';
+            if (iconMic) iconMic.classList.remove('hidden');
+            if (iconLock) iconLock.classList.add('hidden');
+            mainLabel.textContent = 'TEKAN PTT';
+            mainLabel.className = 'font-extrabold text-sm tracking-wider text-white';
+            subLabel.textContent = 'TAHAN BICARA';
+            subLabel.className = 'text-[9px] font-mono text-gray-400 truncate max-w-[116px]';
+
+            if (latchBtn) {
+                latchBtn.disabled = false;
+                latchBtn.classList.remove('opacity-45', 'cursor-not-allowed');
+            }
+        }
+
+        function resetPttLatchUi() {
+            state.isTxLatched = false;
+            const dot = document.getElementById('latch-dot');
+            const btn = document.getElementById('btn-ptt-latch');
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
+            if (btn) btn.classList.remove('border-red-500/60', 'text-red-300');
+        }
+
         function setupPttControls() {
             const btn = document.getElementById('btn-ptt');
+            const ring = document.getElementById('ptt-outer-ring');
             if (!btn) return;
 
-            btn.addEventListener('mousedown', (e) => {
-                if (e.button !== 0) return;
+            const handlePressStart = (e) => {
+                if (e.type === 'mousedown' && e.button !== 0) return;
+                if (e.type === 'touchstart') e.preventDefault();
+
+                const busyInfo = getChannelBusyInfo();
+                if (busyInfo.busy) {
+                    handleBlockedPttAttempt(busyInfo.speakerName);
+                    return;
+                }
+
                 if (!state.isTxLatched) startTx();
-            });
+            };
+
+            if (ring) {
+                ring.addEventListener('mousedown', handlePressStart);
+                ring.addEventListener('touchstart', handlePressStart, { passive: false });
+            }
+
             window.addEventListener('mouseup', () => {
                 if (state.isTxActive && !state.isTxLatched) stopTx();
             });
 
-            btn.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                if (!state.isTxLatched) startTx();
-            }, { passive: false });
             btn.addEventListener('touchend', (e) => {
                 e.preventDefault();
                 if (state.isTxActive && !state.isTxLatched) stopTx();
@@ -1748,6 +1947,13 @@
                     const tag = document.activeElement ? document.activeElement.tagName : '';
                     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
                     e.preventDefault();
+
+                    const busyInfo = getChannelBusyInfo();
+                    if (busyInfo.busy) {
+                        handleBlockedPttAttempt(busyInfo.speakerName);
+                        return;
+                    }
+
                     if (!state.isTxLatched) startTx();
                 }
             });
@@ -1763,6 +1969,14 @@
         }
 
         function togglePttLatch() {
+            if (!state.isTxLatched) {
+                const busyInfo = getChannelBusyInfo();
+                if (busyInfo.busy) {
+                    handleBlockedPttAttempt(busyInfo.speakerName);
+                    return;
+                }
+            }
+
             state.isTxLatched = !state.isTxLatched;
             const dot = document.getElementById('latch-dot');
             const btn = document.getElementById('btn-ptt-latch');
@@ -1781,10 +1995,19 @@
         async function startTx() {
             if (state.isTxActive) return;
 
+            const busyInfo = getChannelBusyInfo();
+            if (busyInfo.busy) {
+                if (state.isTxLatched) resetPttLatchUi();
+                handleBlockedPttAttempt(busyInfo.speakerName);
+                updatePttLockState();
+                return;
+            }
+
             const activeRoom = state.rooms.find(r => r.id === state.activeRoomId);
             if (activeRoom && activeRoom.access === 'MONITOR') {
                 showToast('Room ini berstatus MONITOR ONLY (hanya mendengarkan).', 'error');
-                if (state.isTxLatched) togglePttLatch();
+                if (state.isTxLatched) resetPttLatchUi();
+                updatePttLockState();
                 return;
             }
 
@@ -1794,23 +2017,30 @@
                 await audioCtx.resume();
             }
 
+            const recheckBusy = getChannelBusyInfo();
+            if (recheckBusy.busy) {
+                if (state.isTxLatched) resetPttLatchUi();
+                handleBlockedPttAttempt(recheckBusy.speakerName);
+                updatePttLockState();
+                return;
+            }
+
             state.isTxActive = true;
+            state.txStartTimestamp = Date.now();
             txAccumChunks = [];
             txAccumLength = 0;
             txSeqNumber = 0;
 
-            const btn = document.getElementById('btn-ptt');
-            const ring = document.getElementById('ptt-outer-ring');
-            const iconWrap = document.getElementById('ptt-icon-wrap');
-            const mainLabel = document.getElementById('ptt-main-label');
-            const subLabel = document.getElementById('ptt-sub-label');
+            clearTimeout(txMaxDurationTimeout);
+            txMaxDurationTimeout = setTimeout(() => {
+                if (state.isTxActive) {
+                    showToast('Batas waktu bicara 60 detik tercapai. Saluran dilepas.', 'info');
+                    if (state.isTxLatched) resetPttLatchUi();
+                    stopTx();
+                }
+            }, SIMPLEX_MAX_TX_MS);
 
-            btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-red-600 via-red-700 to-red-900 border-2 border-red-400 shadow-ptt-active flex flex-col items-center justify-center gap-1 text-center cursor-pointer scale-95 transition-all duration-100 focus:outline-none touch-none';
-            ring.classList.add('border-red-500/70');
-            iconWrap.className = 'w-11 h-11 rounded-full bg-red-950/80 border border-red-400 flex items-center justify-center text-white animate-pulse';
-            mainLabel.textContent = 'ON AIR';
-            subLabel.textContent = state.isTxLatched ? 'TERKUNCI' : 'LEPAS SELESAI';
-
+            updatePttLockState();
             updateTransceiverPill('tx');
             publishPresence();
             renderRoomPeersUi();
@@ -1823,19 +2053,22 @@
                 playRogerBeep(activePttIdTone);
             }
 
-            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/signal/${state.activeRoomId}`, {
+            publishMqttJson(`${getBaseTopic()}/signal/${state.activeRoomId}`, {
                 type: 'TX_START',
                 uid: myClientUid,
                 roomId: state.activeRoomId,
                 callerId: state.callerId,
+                ts: state.txStartTimestamp,
                 pttIdTone: activePttIdTone
             });
 
             if (radioChannel) {
                 radioChannel.postMessage({
                     type: 'TX_START',
+                    uid: myClientUid,
                     roomId: state.activeRoomId,
                     callerId: state.callerId,
+                    ts: state.txStartTimestamp,
                     pttIdTone: activePttIdTone
                 });
             }
@@ -1845,21 +2078,12 @@
 
         function stopTx() {
             if (!state.isTxActive) return;
+            clearTimeout(txMaxDurationTimeout);
             flushTxAudioBuffer();
             state.isTxActive = false;
+            state.txStartTimestamp = 0;
 
-            const btn = document.getElementById('btn-ptt');
-            const ring = document.getElementById('ptt-outer-ring');
-            const iconWrap = document.getElementById('ptt-icon-wrap');
-            const mainLabel = document.getElementById('ptt-main-label');
-            const subLabel = document.getElementById('ptt-sub-label');
-
-            btn.className = 'w-full h-full rounded-full bg-gradient-to-b from-gray-700 via-gray-800 to-gray-900 border-2 border-gray-600 shadow-ptt-idle flex flex-col items-center justify-center gap-1 text-center cursor-pointer active:scale-95 transition-all duration-100 focus:outline-none touch-none';
-            ring.classList.remove('border-red-500/70');
-            iconWrap.className = 'w-11 h-11 rounded-full bg-gray-900/85 border border-gray-700 flex items-center justify-center text-gray-200 transition-colors';
-            mainLabel.textContent = 'TEKAN PTT';
-            subLabel.textContent = 'TAHAN BICARA';
-
+            updatePttLockState();
             updateTransceiverPill(state.isRxActive ? 'rx' : 'standby');
             updateLedBarVisuals('tx', 0);
             publishPresence();
@@ -1873,7 +2097,7 @@
                 playRogerBeep(activeRogerTone);
             }
 
-            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/signal/${state.activeRoomId}`, {
+            publishMqttJson(`${getBaseTopic()}/signal/${state.activeRoomId}`, {
                 type: 'TX_END',
                 uid: myClientUid,
                 roomId: state.activeRoomId,
@@ -1884,6 +2108,7 @@
             if (radioChannel) {
                 radioChannel.postMessage({
                     type: 'TX_END',
+                    uid: myClientUid,
                     roomId: state.activeRoomId,
                     callerId: state.callerId,
                     rogerTone: activeRogerTone
@@ -1893,7 +2118,26 @@
             setFooterStatus(`Standby • Terakhir TX: ${state.callerId}`);
         }
 
-        function setIncomingRxState(active, callerId = null) {
+        function abortTxDueToCollision(winnerCallerId) {
+            if (!state.isTxActive) return;
+            clearTimeout(txMaxDurationTimeout);
+            state.isTxActive = false;
+            state.txStartTimestamp = 0;
+            txAccumChunks = [];
+            txAccumLength = 0;
+
+            if (state.isTxLatched) {
+                resetPttLatchUi();
+            }
+
+            updateLedBarVisuals('tx', 0);
+            publishPresence();
+            renderRoomPeersUi();
+            updatePttLockState();
+            showToast(`Saluran didahului oleh ${winnerCallerId}. Harap bergantian.`, 'info');
+        }
+
+        function setIncomingRxState(active, callerId = null, speakerUid = null) {
             state.isRxActive = active;
             const box = document.getElementById('incoming-caller-box');
             const dot = document.getElementById('incoming-caller-dot');
@@ -1901,10 +2145,14 @@
             const timerEl = document.getElementById('rx-timer');
 
             if (active) {
+                state.activeSpeakerUid = speakerUid || state.activeSpeakerUid;
+                state.activeSpeakerName = callerId || state.activeSpeakerName || 'SINYAL MASUK';
+                state.lastRxActivityAt = Date.now();
+
                 box.className = 'bg-emerald-950/40 border border-emerald-500/60 rounded-xl p-2 flex flex-col justify-between transition-colors';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping shrink-0';
                 label.className = 'font-mono text-xs font-bold text-emerald-300 truncate';
-                label.textContent = callerId || 'SINYAL MASUK';
+                label.textContent = state.activeSpeakerName;
 
                 if (!state.rxTimerInterval) {
                     state.rxStartTime = Date.now();
@@ -1917,6 +2165,10 @@
                 }
                 if (!state.isTxActive) updateTransceiverPill('rx');
             } else {
+                state.activeSpeakerUid = null;
+                state.activeSpeakerName = '';
+                state.lastRxActivityAt = 0;
+
                 box.className = 'bg-gray-900/90 border border-gray-800 rounded-xl p-2 flex flex-col justify-between transition-colors';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-gray-600 shrink-0';
                 label.className = 'font-mono text-xs font-bold text-gray-400 truncate';
@@ -1927,6 +2179,8 @@
                 updateLedBarVisuals('rx', 0);
                 if (!state.isTxActive) updateTransceiverPill('standby');
             }
+
+            updatePttLockState();
         }
 
         function updateTransceiverPill(mode) {
@@ -1953,7 +2207,7 @@
         }
 
         // ==========================================
-        // 7. EFEK SUARA RADIO (DTMF MOTOROLA/POLISI & ROGER BEEP)
+        // 7. EFEK SUARA RADIO (DTMF MOTOROLA/POLISI, BUSY & ROGER BEEP)
         // ==========================================
         const DTMF_FREQS = {
             '1': [697, 1209], '2': [697, 1336], '3': [697, 1477], 'A': [697, 1633],
@@ -2011,6 +2265,11 @@
                 osc.start();
                 osc.stop(audioCtx.currentTime + duration);
             } catch (e) {}
+        }
+
+        function playBusyTone() {
+            playBeep(440, 0.06, 0.14, 'triangle');
+            setTimeout(() => playBeep(370, 0.08, 0.14, 'triangle'), 75);
         }
 
         function playRogerBeep(overrideTone = undefined) {
@@ -2090,21 +2349,26 @@
         }
 
         // ==========================================
-        // 8. KONEKSI REAL-TIME & SINKRONISASI ROOM SERVER
+        // 8. KONEKSI REAL-TIME & SINKRONISASI ROOM SERVER (SAMA DENGAN INDEX.HTML)
         // ==========================================
         function applyNetworkCode() {
             const input = document.getElementById('network-code-input');
             const newCode = sanitizeNetworkCode(input.value);
             input.value = newCode;
-            if (newCode === state.networkCode) return;
+
+            if (state.isTxActive) stopTx();
+            if (state.isTxLatched) resetPttLatchUi();
+            setIncomingRxState(false, null);
 
             state.networkCode = newCode;
             state.onlinePeers = {};
             safeStorageSet(STORAGE_KEYS.NETWORK_CODE, newCode);
+
             connectMqttNetwork();
             renderRoomDropdown();
             renderRoomPeersUi();
-            showToast(`Grup diubah: ${newCode}`, 'success');
+            updatePttLockState();
+            showToast(`Terhubung ke grup ${newCode}`, 'success');
         }
 
         function applyIncomingRoomSync(incomingRooms) {
@@ -2129,47 +2393,63 @@
             renderRoomPeersUi();
         }
 
-        function setupLocalBroadcastChannel() {
-            if (!('BroadcastChannel' in window)) return;
-            radioChannel = new BroadcastChannel('rgr_community_ptt_v3');
-            radioChannel.onmessage = (event) => {
-                const msg = event.data;
-                if (!msg) return;
+        function handleRemoteSignalMessage(msg) {
+            if (!msg || msg.uid === myClientUid || msg.roomId !== state.activeRoomId) return;
 
-                if (msg.type === 'ROOM_SYNC' && msg.networkCode === state.networkCode) {
-                    applyIncomingRoomSync(msg.rooms);
-                    return;
-                }
+            if (msg.type === 'TX_START') {
+                const callerName = msg.callerId || 'UNIT-RX';
 
-                if (msg.type === 'ADMIN_BROADCAST' && msg.networkCode === state.networkCode) {
-                    showBroadcastBanner(`${msg.sender}: ${msg.message}`);
-                    return;
-                }
-
-                if (msg.type === 'ADMIN_MOVE_CLIENT' && msg.networkCode === state.networkCode && msg.targetUid === myClientUid) {
-                    selectRoom(msg.targetRoomId);
-                    showToast(`Admin memindahkan Anda ke room "${msg.targetRoomName}"`, 'info');
-                    return;
-                }
-
-                if (msg.roomId !== state.activeRoomId) return;
-
-                if (msg.type === 'TX_START') {
-                    clearTimeout(rxEndDelayTimeout);
-                    rxNextPlayTime = 0;
-                    setIncomingRxState(true, msg.callerId);
-                    if (msg.pttIdTone) {
-                        playRogerBeep(msg.pttIdTone);
+                // Arbitrase tabrakan PTT: jika kita juga sedang TX, unit yang menekan lebih akhir mengalah
+                if (state.isTxActive) {
+                    const remoteTs = typeof msg.ts === 'number' ? msg.ts : 0;
+                    const myTs = state.txStartTimestamp || Date.now();
+                    const remoteWins = remoteTs > 0 && (remoteTs < myTs || (remoteTs === myTs && msg.uid < myClientUid));
+                    if (remoteWins) {
+                        abortTxDueToCollision(callerName);
                     } else {
-                        playSquelchNoise(0.06);
+                        return;
                     }
-                    setFooterStatus(`RX: ${msg.callerId} berbicara...`);
-                } else if (msg.type === 'TX_END') {
-                    scheduleGracefulRxEnd(msg.callerId, msg.rogerTone);
-                } else if (msg.type === 'AUDIO_BINARY' && msg.packet) {
-                    handleIncomingBinaryAudio(msg.packet);
                 }
-            };
+
+                // Jika saluran sudah dipegang pembicara lain, abaikan sinyal ketiga
+                if (state.isRxActive && state.activeSpeakerUid && state.activeSpeakerUid !== msg.uid) {
+                    return;
+                }
+
+                clearTimeout(rxEndDelayTimeout);
+                setIncomingRxState(true, callerName, msg.uid);
+                playSquelchNoise(0.05);
+                if (msg.pttIdTone) {
+                    playRogerBeep(msg.pttIdTone);
+                }
+
+                if (state.onlinePeers[msg.uid]) {
+                    state.onlinePeers[msg.uid].status = 'TX';
+                    state.onlinePeers[msg.uid].lastSeen = Date.now();
+                } else {
+                    state.onlinePeers[msg.uid] = {
+                        roomId: msg.roomId,
+                        callerId: callerName,
+                        isAdmin: false,
+                        status: 'TX',
+                        lastSeen: Date.now()
+                    };
+                }
+
+                renderRoomPeersUi();
+                updatePttLockState();
+                setFooterStatus(`RX: ${callerName} sedang berbicara (PTT terkunci)`);
+            } else if (msg.type === 'TX_END') {
+                if (state.onlinePeers[msg.uid]) {
+                    state.onlinePeers[msg.uid].status = 'STANDBY';
+                    state.onlinePeers[msg.uid].lastSeen = Date.now();
+                }
+
+                if (!state.activeSpeakerUid || state.activeSpeakerUid === msg.uid) {
+                    scheduleGracefulRxEnd(msg.callerId || 'UNIT-RX', msg.rogerTone);
+                }
+                renderRoomPeersUi();
+            }
         }
 
         function decodePayloadText(payload) {
@@ -2179,7 +2459,29 @@
             return String(payload || '');
         }
 
+        function initLocalBroadcastChannel() {
+            if (!('BroadcastChannel' in window)) return;
+            try {
+                radioChannel = new BroadcastChannel('rgr_community_ht_bus_v1');
+                radioChannel.onmessage = (event) => {
+                    const data = event.data;
+                    if (!data || !state.isLoggedIn) return;
+                    if (data.type === 'AUDIO_BINARY' && data.roomId === state.activeRoomId) {
+                        handleIncomingBinaryAudio(data.packet);
+                    } else if (data.type === 'TX_START' || data.type === 'TX_END') {
+                        handleRemoteSignalMessage(data);
+                    } else if (data.type === 'ROOMS_SYNC' && data.networkCode === state.networkCode) {
+                        applyIncomingRoomSync(data.rooms);
+                    }
+                };
+            } catch (e) {}
+        }
+
         function connectMqttNetwork() {
+            if (brokerWatchdogTimer) {
+                clearTimeout(brokerWatchdogTimer);
+                brokerWatchdogTimer = null;
+            }
             if (mqttClient) {
                 try { mqttClient.end(true); } catch (e) {}
                 mqttClient = null;
@@ -2189,6 +2491,7 @@
                 presenceInterval = null;
             }
 
+            mqttConnected = false;
             updateNetBadge('connecting');
 
             if (typeof mqtt === 'undefined') {
@@ -2197,24 +2500,48 @@
             }
 
             const brokerUrl = BROKER_ENDPOINTS[brokerIndex % BROKER_ENDPOINTS.length];
-            const baseTopic = `rgrcommunity/v2/${state.networkCode}`;
-
-            mqttClient = mqtt.connect(brokerUrl, {
+            const baseTopic = getBaseTopic();
+            const currentClient = mqtt.connect(brokerUrl, {
                 clientId: `rgr_u_${myClientUid}_${Date.now().toString(36)}`,
                 clean: true,
-                connectTimeout: 7000,
-                reconnectPeriod: 3000
+                connectTimeout: 6000,
+                reconnectPeriod: 0
             });
+            mqttClient = currentClient;
 
-            mqttClient.on('connect', () => {
+            const scheduleNextBrokerFailover = () => {
+                if (mqttClient !== currentClient || !state.isLoggedIn) return;
+                if (brokerWatchdogTimer) return;
+                brokerWatchdogTimer = setTimeout(() => {
+                    brokerWatchdogTimer = null;
+                    if (mqttClient !== currentClient || !state.isLoggedIn) return;
+                    brokerIndex++;
+                    connectMqttNetwork();
+                }, 2500);
+            };
+
+            // Watchdog 6.5 detik untuk berpindah otomatis ke broker cadangan jika handshake tertahan
+            brokerWatchdogTimer = setTimeout(() => {
+                brokerWatchdogTimer = null;
+                if (mqttClient !== currentClient || mqttConnected || !state.isLoggedIn) return;
+                brokerIndex++;
+                connectMqttNetwork();
+            }, 6500);
+
+            currentClient.on('connect', () => {
+                if (mqttClient !== currentClient) return;
+                if (brokerWatchdogTimer) {
+                    clearTimeout(brokerWatchdogTimer);
+                    brokerWatchdogTimer = null;
+                }
                 mqttConnected = true;
                 updateNetBadge('online');
 
-                mqttClient.subscribe(`${baseTopic}/signal/${state.activeRoomId}`);
-                mqttClient.subscribe(`${baseTopic}/audio/${state.activeRoomId}`);
-                mqttClient.subscribe(`${baseTopic}/rooms`);
-                mqttClient.subscribe(`${baseTopic}/admin_cmd`);
-                mqttClient.subscribe(`${baseTopic}/presence/+`);
+                currentClient.subscribe(`${baseTopic}/signal/${state.activeRoomId}`);
+                currentClient.subscribe(`${baseTopic}/audio/${state.activeRoomId}`);
+                currentClient.subscribe(`${baseTopic}/rooms`);
+                currentClient.subscribe(`${baseTopic}/admin_cmd`);
+                currentClient.subscribe(`${baseTopic}/presence/+`);
 
                 publishPresence();
                 presenceInterval = setInterval(publishPresence, 10000);
@@ -2231,20 +2558,32 @@
                         uid: myClientUid
                     });
                 }
+
+                setFooterStatus(`Terhubung ke jaringan ${state.networkCode}`);
             });
 
-            mqttClient.on('reconnect', () => updateNetBadge('connecting'));
-            mqttClient.on('offline', () => {
+            currentClient.on('close', () => {
+                if (mqttClient !== currentClient) return;
+                mqttConnected = false;
+                updateNetBadge('connecting');
+                scheduleNextBrokerFailover();
+            });
+
+            currentClient.on('offline', () => {
+                if (mqttClient !== currentClient) return;
                 mqttConnected = false;
                 updateNetBadge('offline');
             });
-            mqttClient.on('error', () => {
+
+            currentClient.on('error', () => {
+                if (mqttClient !== currentClient) return;
                 mqttConnected = false;
-                brokerIndex++;
                 updateNetBadge('offline');
+                scheduleNextBrokerFailover();
             });
 
-            mqttClient.on('message', (topic, payload) => {
+            currentClient.on('message', (topic, payload) => {
+                if (mqttClient !== currentClient) return;
                 if (topic.startsWith(`${baseTopic}/audio/`)) {
                     handleIncomingBinaryAudio(payload);
                     return;
@@ -2268,20 +2607,7 @@
                             showToast(`Admin memindahkan Anda ke room "${msg.targetRoomName}"`, 'info');
                         }
                     } else if (topic.startsWith(`${baseTopic}/signal/`)) {
-                        if (msg.uid === myClientUid || msg.roomId !== state.activeRoomId) return;
-                        if (msg.type === 'TX_START') {
-                            clearTimeout(rxEndDelayTimeout);
-                            rxNextPlayTime = 0;
-                            setIncomingRxState(true, msg.callerId);
-                            if (msg.pttIdTone) {
-                                playRogerBeep(msg.pttIdTone);
-                            } else {
-                                playSquelchNoise(0.06);
-                            }
-                            setFooterStatus(`RX: ${msg.callerId} berbicara...`);
-                        } else if (msg.type === 'TX_END') {
-                            scheduleGracefulRxEnd(msg.callerId, msg.rogerTone);
-                        }
+                        handleRemoteSignalMessage(msg);
                     } else if (topic.startsWith(`${baseTopic}/presence/`)) {
                         if (msg.uid && msg.uid !== myClientUid) {
                             state.onlinePeers[msg.uid] = {
@@ -2291,8 +2617,16 @@
                                 status: msg.status || 'STANDBY',
                                 lastSeen: Date.now()
                             };
+
+                            if (msg.roomId === state.activeRoomId && msg.status === 'TX' && !state.isTxActive && !state.isRxActive) {
+                                setIncomingRxState(true, msg.callerId, msg.uid);
+                            } else if (state.activeSpeakerUid === msg.uid && (msg.status !== 'TX' || msg.roomId !== state.activeRoomId)) {
+                                scheduleGracefulRxEnd(msg.callerId);
+                            }
+
                             renderRoomDropdown();
                             renderRoomPeersUi();
+                            updatePttLockState();
                         }
                     }
                 } catch (e) {}
@@ -2306,7 +2640,7 @@
         }
 
         function publishPresence() {
-            publishMqttJson(`rgrcommunity/v2/${state.networkCode}/presence/${myClientUid}`, {
+            publishMqttJson(`${getBaseTopic()}/presence/${myClientUid}`, {
                 uid: myClientUid,
                 roomId: state.activeRoomId,
                 callerId: state.callerId,
@@ -2321,7 +2655,7 @@
             rxEndDelayTimeout = setTimeout(() => {
                 setIncomingRxState(false, null);
                 playRogerBeep(rogerTone);
-                setFooterStatus(`Standby • Terakhir RX: ${callerId}`);
+                setFooterStatus(`Standby • Giliran tersedia (Terakhir: ${callerId})`);
             }, Math.min(1500, remainingMs + 60));
         }
 
@@ -2452,8 +2786,8 @@
         function escapeHtml(str) {
             return String(str || '')
                 .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
+                .replace(/</g, '&lt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
