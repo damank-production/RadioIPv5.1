@@ -212,7 +212,7 @@
                         <div class="flex items-center gap-1.5 min-w-0 flex-1">
                             <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 font-mono text-[9px] font-bold shrink-0">ROOM</span>
                             <select id="room-select" onchange="selectRoom(this.value)" class="w-full min-w-0 bg-transparent text-xs font-bold text-white focus:outline-none truncate cursor-pointer">
-                                <option value="lobby-utama">LOBBY UTAMA (156.450 Mhz) [1]</option>
+                                <option value="lobby-utama">LOBBY UTAMA (156.450 MHz) [1]</option>
                             </select>
                         </div>
                         <button type="button" onclick="toggleRoomPeersModal(true)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[10px] font-mono font-bold shrink-0 transition">
@@ -791,6 +791,16 @@
             });
         }
 
+        function normalizeRoomFreq(rooms) {
+            if (!Array.isArray(rooms)) return [];
+            return rooms.map(room => ({
+                ...room,
+                freq: room.freq
+                    ? String(room.freq).replace(/khz/gi, 'MHz').replace(/mhz/gi, 'MHz')
+                    : '156.450 MHz'
+            }));
+        }
+
         function loadPersistedState() {
             const urlParams = new URLSearchParams(window.location.search);
             const urlGroup = urlParams.get('group');
@@ -812,7 +822,10 @@
             try {
                 const rawRooms = safeStorageGet(STORAGE_KEYS.ROOMS);
                 const parsed = rawRooms ? JSON.parse(rawRooms) : null;
-                state.rooms = (Array.isArray(parsed) && parsed.length > 0) ? parsed : JSON.parse(JSON.stringify(DEFAULT_ROOMS));
+                state.rooms = (Array.isArray(parsed) && parsed.length > 0)
+                    ? normalizeRoomFreq(parsed)
+                    : JSON.parse(JSON.stringify(DEFAULT_ROOMS));
+                safeStorageSet(STORAGE_KEYS.ROOMS, JSON.stringify(state.rooms));
             } catch (e) {
                 state.rooms = JSON.parse(JSON.stringify(DEFAULT_ROOMS));
             }
@@ -2096,7 +2109,7 @@
 
         function applyIncomingRoomSync(incomingRooms) {
             if (!Array.isArray(incomingRooms) || incomingRooms.length === 0) return;
-            state.rooms = incomingRooms;
+            state.rooms = normalizeRoomFreq(incomingRooms);
             safeStorageSet(STORAGE_KEYS.ROOMS, JSON.stringify(state.rooms));
 
             if (state.pendingUrlRoomId && state.rooms.some(r => r.id === state.pendingUrlRoomId)) {
