@@ -1133,7 +1133,7 @@
                                     ${peer.isSelf ? `<span class="px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-mono text-[9px]">ANDA</span>` : ''}
                                     ${peer.isAdmin ? `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px]">ADMIN</span>` : ''}
                                 </div>
-                                <span class="text-[10px] font-mono text-gray-400">${activeRoom ? escapeHtml(activeRoom.freq || '156.450 Khz') : ''}</span>
+                                <span class="text-[10px] font-mono text-gray-400">${activeRoom ? escapeHtml(activeRoom.freq || '156.450 MHz') : ''}</span>
                             </div>
                         </div>
                         <div class="shrink-0">${statusBadge}</div>
@@ -1170,7 +1170,7 @@
             const room = state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0];
             if (!room) return;
             document.getElementById('display-room-tag').textContent = room.tag || 'UMUM';
-            document.getElementById('display-room-freq').textContent = room.freq || '156.450 Khz';
+            document.getElementById('display-room-freq').textContent = room.freq || '156.450 MHz';
 
             const accessEl = document.getElementById('display-room-access');
             if (accessEl) {
