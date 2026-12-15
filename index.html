@@ -52,6 +52,10 @@
             min-height: 100vh;
             min-height: 100dvh;
         }
+        #audio-drawer > div {
+            max-height: 88vh;
+            max-height: 88dvh;
+        }
         input, select {
             user-select: text;
         }
@@ -388,6 +392,25 @@
             </div>
 
             <div class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
+                <div class="bg-chassis border border-sky-500/30 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="font-semibold text-gray-200 block">Tombol PTT Samping HT</span>
+                            <span id="ptt-key-status" class="text-[10px] text-gray-400">Belum dipetakan</span>
+                        </div>
+                        <button type="button" id="btn-scan-ptt-key" onclick="startPttKeyScan()" class="min-h-[40px] px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold shrink-0">
+                            Pindai
+                        </button>
+                    </div>
+                    <div id="ptt-key-scan-prompt" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[10px] leading-relaxed text-amber-200">
+                        Tekan tombol samping PTT pada HT sekarang. Pemindaian berhenti setelah tombol dikenali.
+                        <button type="button" onclick="cancelPttKeyScan()" class="ml-1 underline">Batal</button>
+                    </div>
+                    <button type="button" id="btn-clear-ptt-key" onclick="clearPttKeyMapping()" class="self-start text-[10px] text-gray-400 underline">
+                        Hapus pemetaan
+                    </button>
+                </div>
+
                 <!-- Mode Sinyal Seluler -->
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
                     <div class="flex items-center justify-between">
@@ -691,6 +714,13 @@
                     updatePttLockState();
                 }
             }, 1000);
+
+            updatePttKeyStatus();
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && state.isLoggedIn) {
+                    resumeAudioPlayback();
+                }
+            });
         });
 
         function safeStorageGet(key) {
@@ -743,6 +773,9 @@
             renderRoomPeersUi();
             updatePttLockState();
             connectMqttNetwork();
+            prepareRxAudio().catch(() => {
+                showToast('Audio RX belum siap. Sentuh tombol MIC untuk mengaktifkan audio.', 'error');
+            });
 
             if ('wakeLock' in navigator) {
                 navigator.wakeLock.request('screen').then(wl => { wakeLockObj = wl; }).catch(() => {});
@@ -776,6 +809,9 @@
             if (wakeLockObj) {
                 try { wakeLockObj.release(); } catch (e) {}
                 wakeLockObj = null;
+            }
+            if (window.AndroidRadio && typeof window.AndroidRadio.setAudioCommunicationMode === 'function') {
+                window.AndroidRadio.setAudioCommunicationMode(false);
             }
 
             state.isLoggedIn = false;
@@ -1038,9 +1074,64 @@
                 drawer.classList.remove('hidden');
                 drawer.classList.add('flex');
             } else {
+                cancelPttKeyScan();
                 drawer.classList.add('hidden');
                 drawer.classList.remove('flex');
             }
+        }
+
+        function updatePttKeyStatus(keyCode = null, keyLabel = null) {
+            const status = document.getElementById('ptt-key-status');
+            if (!status) return;
+
+            if (keyCode === null && window.AndroidRadio
+                    && typeof window.AndroidRadio.getPttKeyCode === 'function') {
+                const savedCode = Number(window.AndroidRadio.getPttKeyCode());
+                if (Number.isInteger(savedCode) && savedCode >= 0) keyCode = savedCode;
+            }
+
+            if (keyCode === null || keyCode < 0) {
+                status.textContent = 'Belum dipetakan';
+                return;
+            }
+            status.textContent = `Aktif: ${keyLabel || `tombol ${keyCode}`} • tekan untuk TX ON/OFF`;
+        }
+
+        function startPttKeyScan() {
+            const prompt = document.getElementById('ptt-key-scan-prompt');
+            if (!window.AndroidRadio || typeof window.AndroidRadio.beginPttKeyScan !== 'function') {
+                showToast('Pemindaian tombol samping hanya tersedia di aplikasi Android.', 'error');
+                return;
+            }
+            if (!window.AndroidRadio.beginPttKeyScan()) {
+                showToast('Pemindaian tombol tidak dapat dimulai.', 'error');
+                return;
+            }
+            if (prompt) prompt.classList.remove('hidden');
+        }
+
+        function cancelPttKeyScan() {
+            const prompt = document.getElementById('ptt-key-scan-prompt');
+            if (window.AndroidRadio && typeof window.AndroidRadio.cancelPttKeyScan === 'function') {
+                window.AndroidRadio.cancelPttKeyScan();
+            }
+            if (prompt) prompt.classList.add('hidden');
+        }
+
+        function clearPttKeyMapping() {
+            cancelPttKeyScan();
+            if (window.AndroidRadio && typeof window.AndroidRadio.clearPttKeyCode === 'function') {
+                window.AndroidRadio.clearPttKeyCode();
+            }
+            updatePttKeyStatus(-1);
+            showToast('Pemetaan tombol PTT samping dihapus.', 'info');
+        }
+
+        function onNativePttKeyScanned(keyCode, keyLabel) {
+            const prompt = document.getElementById('ptt-key-scan-prompt');
+            if (prompt) prompt.classList.add('hidden');
+            updatePttKeyStatus(Number(keyCode), keyLabel);
+            showToast(`Tombol PTT tersimpan: ${keyLabel}`, 'success');
         }
 
         function toggleRoomPeersModal(open) {
@@ -1255,29 +1346,14 @@
         // ==========================================
         async function initAudioSystem(showFeedback = false) {
             try {
-                if (!audioCtx) {
-                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    audioCtx = new AudioContextClass();
-                }
-                if (audioCtx.state === 'suspended') {
-                    await audioCtx.resume();
-                }
-
-                if (!rxMasterGain) {
-                    rxMasterGain = audioCtx.createGain();
-                    rxMasterGain.gain.value = state.settings.rxVolume;
-                    rxAnalyser = audioCtx.createAnalyser();
-                    rxAnalyser.fftSize = 256;
-                    rxAnalyser.smoothingTimeConstant = 0.45;
-                    rxMasterGain.connect(rxAnalyser);
-                    rxAnalyser.connect(audioCtx.destination);
-                }
+                await prepareRxAudio();
 
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    throw new Error('Mikrofon memerlukan koneksi HTTPS.');
+                    throw new Error('Mikrofon tidak tersedia. Perbarui Android System WebView.');
                 }
 
-                if (!micStream) {
+                if (!micStream || !micStream.getAudioTracks().some(track => track.readyState === 'live')) {
+                    micStream = null;
                     micStream = await navigator.mediaDevices.getUserMedia({
                         audio: {
                             noiseSuppression: true,
@@ -1286,6 +1362,12 @@
                         }
                     });
                     state.micAvailable = true;
+                    micStream.getAudioTracks().forEach(track => {
+                        track.addEventListener('ended', () => {
+                            state.micAvailable = false;
+                            updateMicButtonUi(false);
+                        });
+                    });
                     setupMicGraph();
                 }
 
@@ -1296,14 +1378,56 @@
                 }
                 return true;
             } catch (err) {
-                state.audioReady = !!audioCtx;
+                state.audioReady = !!audioCtx && audioCtx.state === 'running';
                 state.micAvailable = false;
                 updateMicButtonUi(false);
                 if (showFeedback) {
-                    showToast('Izin mikrofon ditolak/tidak tersedia. Suara masuk (RX) tetap aktif.', 'error');
+                    const detail = err && err.name === 'NotAllowedError'
+                        ? 'Izinkan akses mikrofon di pengaturan Android.'
+                        : (err && err.message) || 'Periksa mikrofon dan Android System WebView.';
+                    showToast(`TX tidak siap: ${detail}`, 'error');
                 }
                 return false;
             }
+        }
+
+        function ensureRxAudioGraph() {
+            if (!audioCtx || rxMasterGain) return;
+            rxMasterGain = audioCtx.createGain();
+            rxMasterGain.gain.value = state.settings.rxVolume;
+            rxAnalyser = audioCtx.createAnalyser();
+            rxAnalyser.fftSize = 256;
+            rxAnalyser.smoothingTimeConstant = 0.45;
+            rxMasterGain.connect(rxAnalyser);
+            rxAnalyser.connect(audioCtx.destination);
+        }
+
+        async function prepareRxAudio() {
+            try {
+                if (window.AndroidRadio
+                        && typeof window.AndroidRadio.setAudioCommunicationMode === 'function') {
+                    window.AndroidRadio.setAudioCommunicationMode(true);
+                }
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) throw new Error('Web Audio tidak didukung WebView ini.');
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state !== 'running') await audioCtx.resume();
+                ensureRxAudioGraph();
+                state.audioReady = audioCtx.state === 'running';
+                return state.audioReady;
+            } catch (err) {
+                state.audioReady = false;
+                throw err;
+            }
+        }
+
+        function resumeAudioPlayback() {
+            if (!state.isLoggedIn) return;
+            prepareRxAudio().catch(() => {
+                showToast('Audio RX belum aktif. Sentuh tombol MIC untuk mengaktifkan audio.', 'error');
+            });
         }
 
         function updateMicButtonUi(ready) {
@@ -1313,6 +1437,9 @@
             if (ready) {
                 btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 transition';
                 lbl.textContent = 'MIC OK';
+            } else {
+                btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm';
+                lbl.textContent = 'MIC';
             }
         }
 
@@ -1723,24 +1850,12 @@
 
         async function scheduleRxAudioPlayback(floatSamples, sampleRate) {
             if (!floatSamples || floatSamples.length === 0) return;
-            if (!audioCtx) {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (AudioContextClass) audioCtx = new AudioContextClass();
-            }
-            if (!audioCtx) return;
-
-            if (!rxMasterGain) {
-                rxMasterGain = audioCtx.createGain();
-                rxMasterGain.gain.value = state.settings.rxVolume;
-                rxAnalyser = audioCtx.createAnalyser();
-                rxAnalyser.fftSize = 256;
-                rxAnalyser.smoothingTimeConstant = 0.45;
-                rxMasterGain.connect(rxAnalyser);
-                rxAnalyser.connect(audioCtx.destination);
-            }
-
-            if (audioCtx.state === 'suspended') {
-                try { await audioCtx.resume(); } catch (e) { return; }
+            if (!audioCtx || !rxMasterGain || audioCtx.state !== 'running') {
+                try {
+                    if (!await prepareRxAudio()) return;
+                } catch (e) {
+                    return;
+                }
             }
 
             const fadeSamples = Math.min(Math.floor(sampleRate * 0.004), Math.floor(floatSamples.length / 4));
@@ -2029,10 +2144,18 @@
             txStartInProgress = true;
 
             try {
-                if (!state.audioReady) {
-                    await initAudioSystem(false);
+                if (!state.micAvailable) {
+                    const micReady = await initAudioSystem(false);
+                    if (!micReady || !state.micAvailable) {
+                        if (state.isTxLatched) resetPttLatchUi();
+                        showToast('Mikrofon belum aktif. Tekan MIC dan izinkan akses mikrofon untuk TX.', 'error');
+                        updatePttLockState();
+                        return;
+                    }
                 } else if (audioCtx && audioCtx.state === 'suspended') {
-                    await audioCtx.resume();
+                    if (!await prepareRxAudio()) {
+                        throw new Error('AudioContext tidak berjalan. Sentuh layar lalu coba lagi.');
+                    }
                 }
 
                 if (requestSequence !== txStartSequence) return;
