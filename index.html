@@ -48,6 +48,10 @@
             user-select: none;
             overscroll-behavior-y: none;
         }
+        #app-shell {
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
         input, select {
             user-select: text;
         }
@@ -91,7 +95,7 @@
     <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-sm"></div>
 
     <!-- Frame Utama Handheld HT -->
-    <div class="w-full max-w-[430px] min-h-[100dvh] sm:min-h-[calc(100dvh-1.5rem)] sm:my-3 bg-panel sm:border sm:border-gray-800 sm:rounded-3xl shadow-2xl flex flex-col justify-between overflow-hidden">
+    <div id="app-shell" class="w-full max-w-[430px] min-h-[100dvh] sm:min-h-[calc(100dvh-1.5rem)] sm:my-3 bg-panel sm:border sm:border-gray-800 sm:rounded-3xl shadow-2xl flex flex-col justify-between overflow-hidden">
 
         <!-- ============================================================== -->
         <!-- HALAMAN LOGIN HT (USERNAME SEBAGAI CALLER-ID SAAT MASUK)        -->
@@ -616,6 +620,8 @@
         let txAccumLength = 0;
         let txSeqNumber = 0;
         let txMaxDurationTimeout = null;
+        let txStartSequence = 0;
+        let txStartInProgress = false;
 
         // RX Jitter Buffer & Telemetry
         let rxNextPlayTime = 0;
@@ -1992,8 +1998,16 @@
             }
         }
 
+        function togglePttFromHeadset() {
+            if (!state.isLoggedIn) {
+                showToast('Masuk ke saluran terlebih dahulu sebelum menggunakan PTT headset.', 'info');
+                return;
+            }
+            togglePttLatch();
+        }
+
         async function startTx() {
-            if (state.isTxActive) return;
+            if (state.isTxActive || txStartInProgress) return;
 
             const busyInfo = getChannelBusyInfo();
             if (busyInfo.busy) {
@@ -2011,59 +2025,55 @@
                 return;
             }
 
-            if (!state.audioReady) {
-                await initAudioSystem(false);
-            } else if (audioCtx && audioCtx.state === 'suspended') {
-                await audioCtx.resume();
-            }
+            const requestSequence = ++txStartSequence;
+            txStartInProgress = true;
 
-            const recheckBusy = getChannelBusyInfo();
-            if (recheckBusy.busy) {
-                if (state.isTxLatched) resetPttLatchUi();
-                handleBlockedPttAttempt(recheckBusy.speakerName);
-                updatePttLockState();
-                return;
-            }
-
-            state.isTxActive = true;
-            state.txStartTimestamp = Date.now();
-            txAccumChunks = [];
-            txAccumLength = 0;
-            txSeqNumber = 0;
-
-            clearTimeout(txMaxDurationTimeout);
-            txMaxDurationTimeout = setTimeout(() => {
-                if (state.isTxActive) {
-                    showToast('Batas waktu bicara 60 detik tercapai. Saluran dilepas.', 'info');
-                    if (state.isTxLatched) resetPttLatchUi();
-                    stopTx();
+            try {
+                if (!state.audioReady) {
+                    await initAudioSystem(false);
+                } else if (audioCtx && audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
                 }
-            }, SIMPLEX_MAX_TX_MS);
 
-            updatePttLockState();
-            updateTransceiverPill('tx');
-            publishPresence();
-            renderRoomPeersUi();
+                if (requestSequence !== txStartSequence) return;
 
-            const activePttIdTone = (state.settings.rogerBeep && (state.settings.toneTiming === 'bot' || state.settings.toneTiming === 'both'))
-                ? state.settings.rogerTone
-                : null;
+                const recheckBusy = getChannelBusyInfo();
+                if (recheckBusy.busy) {
+                    if (state.isTxLatched) resetPttLatchUi();
+                    handleBlockedPttAttempt(recheckBusy.speakerName);
+                    updatePttLockState();
+                    return;
+                }
 
-            if (activePttIdTone) {
-                playRogerBeep(activePttIdTone);
-            }
+                state.isTxActive = true;
+                state.txStartTimestamp = Date.now();
+                txAccumChunks = [];
+                txAccumLength = 0;
+                txSeqNumber = 0;
 
-            publishMqttJson(`${getBaseTopic()}/signal/${state.activeRoomId}`, {
-                type: 'TX_START',
-                uid: myClientUid,
-                roomId: state.activeRoomId,
-                callerId: state.callerId,
-                ts: state.txStartTimestamp,
-                pttIdTone: activePttIdTone
-            });
+                clearTimeout(txMaxDurationTimeout);
+                txMaxDurationTimeout = setTimeout(() => {
+                    if (state.isTxActive) {
+                        showToast('Batas waktu bicara 60 detik tercapai. Saluran dilepas.', 'info');
+                        if (state.isTxLatched) resetPttLatchUi();
+                        stopTx();
+                    }
+                }, SIMPLEX_MAX_TX_MS);
 
-            if (radioChannel) {
-                radioChannel.postMessage({
+                updatePttLockState();
+                updateTransceiverPill('tx');
+                publishPresence();
+                renderRoomPeersUi();
+
+                const activePttIdTone = (state.settings.rogerBeep && (state.settings.toneTiming === 'bot' || state.settings.toneTiming === 'both'))
+                    ? state.settings.rogerTone
+                    : null;
+
+                if (activePttIdTone) {
+                    playRogerBeep(activePttIdTone);
+                }
+
+                publishMqttJson(`${getBaseTopic()}/signal/${state.activeRoomId}`, {
                     type: 'TX_START',
                     uid: myClientUid,
                     roomId: state.activeRoomId,
@@ -2071,12 +2081,29 @@
                     ts: state.txStartTimestamp,
                     pttIdTone: activePttIdTone
                 });
-            }
 
-            setFooterStatus(`TX: ${state.callerId} memancar...`);
+                if (radioChannel) {
+                    radioChannel.postMessage({
+                        type: 'TX_START',
+                        uid: myClientUid,
+                        roomId: state.activeRoomId,
+                        callerId: state.callerId,
+                        ts: state.txStartTimestamp,
+                        pttIdTone: activePttIdTone
+                    });
+                }
+
+                setFooterStatus(`TX: ${state.callerId} memancar...`);
+            } finally {
+                if (requestSequence === txStartSequence) txStartInProgress = false;
+            }
         }
 
         function stopTx() {
+            if (txStartInProgress) {
+                txStartSequence++;
+                txStartInProgress = false;
+            }
             if (!state.isTxActive) return;
             clearTimeout(txMaxDurationTimeout);
             flushTxAudioBuffer();
