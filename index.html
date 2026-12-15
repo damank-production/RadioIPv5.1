@@ -608,6 +608,8 @@
             lastBusyToastAt: 0,
             audioReady: false,
             micAvailable: false,
+            micError: '',
+            lastMicErrorToastAt: 0,
             codecMode: '3g',
             settings: {
                 rxVolume: 0.90,
@@ -776,6 +778,7 @@
             prepareRxAudio().catch(() => {
                 showToast('Audio RX belum siap. Sentuh tombol MIC untuk mengaktifkan audio.', 'error');
             });
+            initAudioSystem(false).catch(() => {});
 
             if ('wakeLock' in navigator) {
                 navigator.wakeLock.request('screen').then(wl => { wakeLockObj = wl; }).catch(() => {});
@@ -1348,23 +1351,24 @@
             try {
                 await prepareRxAudio();
 
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    throw new Error('Mikrofon tidak tersedia. Perbarui Android System WebView.');
-                }
-
                 if (!micStream || !micStream.getAudioTracks().some(track => track.readyState === 'live')) {
                     micStream = null;
-                    micStream = await navigator.mediaDevices.getUserMedia({
+                    micStream = await requestMicrophoneStream({
                         audio: {
                             noiseSuppression: true,
                             echoCancellation: true,
                             autoGainControl: false
                         }
                     });
+                    if (!micStream || micStream.getAudioTracks().length === 0) {
+                        throw new Error('Perangkat tidak menyediakan track mikrofon.');
+                    }
                     state.micAvailable = true;
+                    state.micError = '';
                     micStream.getAudioTracks().forEach(track => {
                         track.addEventListener('ended', () => {
                             state.micAvailable = false;
+                            state.micError = 'Akses mikrofon dihentikan oleh Android.';
                             updateMicButtonUi(false);
                         });
                     });
@@ -1380,15 +1384,54 @@
             } catch (err) {
                 state.audioReady = !!audioCtx && audioCtx.state === 'running';
                 state.micAvailable = false;
+                state.micError = describeMicrophoneError(err);
                 updateMicButtonUi(false);
-                if (showFeedback) {
-                    const detail = err && err.name === 'NotAllowedError'
-                        ? 'Izinkan akses mikrofon di pengaturan Android.'
-                        : (err && err.message) || 'Periksa mikrofon dan Android System WebView.';
-                    showToast(`TX tidak siap: ${detail}`, 'error');
+                const now = Date.now();
+                if (showFeedback && now - state.lastMicErrorToastAt > 2500) {
+                    state.lastMicErrorToastAt = now;
+                    showToast(`Mikrofon gagal: ${state.micError}`, 'error');
                 }
                 return false;
             }
+        }
+
+        function describeMicrophoneError(error) {
+            if (error && error.name === 'NotAllowedError') {
+                return 'Izin WebView belum diberikan. Tekan MIC, lalu izinkan akses saat diminta.';
+            }
+            if (error && error.name === 'NotFoundError') {
+                return 'Perangkat input mikrofon tidak ditemukan.';
+            }
+            if (error && error.name === 'NotReadableError') {
+                return 'Mikrofon sedang dipakai aplikasi lain atau tidak dapat dibuka.';
+            }
+            if (error && error.name === 'OverconstrainedError') {
+                return 'Mikrofon tidak mendukung setelan audio yang diminta.';
+            }
+            if (error && error.name === 'SecurityError') {
+                return 'WebView menolak akses mikrofon. Perbarui Android System WebView.';
+            }
+            if (error && error.message) return error.message;
+            return 'Periksa izin mikrofon Android dan Android System WebView.';
+        }
+
+        function requestMicrophoneStream(constraints) {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                return navigator.mediaDevices.getUserMedia(constraints);
+            }
+
+            const legacyGetUserMedia = navigator.getUserMedia
+                || navigator.webkitGetUserMedia
+                || navigator.mozGetUserMedia;
+            if (!legacyGetUserMedia) {
+                return Promise.reject(new Error(
+                    'WebView ini tidak menyediakan getUserMedia. Perbarui Android System WebView.'
+                ));
+            }
+
+            return new Promise((resolve, reject) => {
+                legacyGetUserMedia.call(navigator, constraints, resolve, reject);
+            });
         }
 
         function ensureRxAudioGraph() {
@@ -2148,7 +2191,11 @@
                     const micReady = await initAudioSystem(false);
                     if (!micReady || !state.micAvailable) {
                         if (state.isTxLatched) resetPttLatchUi();
-                        showToast('Mikrofon belum aktif. Tekan MIC dan izinkan akses mikrofon untuk TX.', 'error');
+                        const now = Date.now();
+                        if (now - state.lastMicErrorToastAt > 2500) {
+                            state.lastMicErrorToastAt = now;
+                            showToast(`TX tidak aktif: ${state.micError || 'mikrofon belum siap'}`, 'error');
+                        }
                         updatePttLockState();
                         return;
                     }
