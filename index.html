@@ -1351,6 +1351,21 @@
             try {
                 await prepareRxAudio();
 
+                if (window.AndroidRadio
+                        && typeof window.AndroidRadio.hasRecordAudioPermission === 'function') {
+                    if (!window.AndroidRadio.hasRecordAudioPermission()) {
+                        throw new Error('Izin mikrofon Android belum diberikan.');
+                    }
+                    state.micAvailable = true;
+                    state.micError = '';
+                    state.audioReady = true;
+                    updateMicButtonUi(true);
+                    if (showFeedback) {
+                        showToast('Mikrofon Android siap untuk TX.', 'success');
+                    }
+                    return true;
+                }
+
                 if (!micStream || !micStream.getAudioTracks().some(track => track.readyState === 'live')) {
                     micStream = null;
                     micStream = await requestMicrophoneStream({
@@ -1432,6 +1447,37 @@
             return new Promise((resolve, reject) => {
                 legacyGetUserMedia.call(navigator, constraints, resolve, reject);
             });
+        }
+
+        function onNativeMicSamples(base64Pcm, sampleRate) {
+            if (!state.isTxActive || state.isRxActive || !state.micAvailable) return;
+            try {
+                const binary = atob(base64Pcm);
+                const samples = new Float32Array(Math.floor(binary.length / 2));
+                const gain = state.settings.micGain;
+                for (let i = 0; i < samples.length; i++) {
+                    const offset = i * 2;
+                    let value = (binary.charCodeAt(offset)
+                        | (binary.charCodeAt(offset + 1) << 8));
+                    if (value >= 0x8000) value -= 0x10000;
+                    samples[i] = Math.max(-1, Math.min(1, (value / 32768) * gain));
+                }
+                handleCapturedMicSamples(samples, sampleRate);
+            } catch (error) {
+                onNativeMicError('Gagal memproses data mikrofon Android.');
+            }
+        }
+
+        function onNativeMicError(message) {
+            state.micAvailable = false;
+            state.micError = message || 'Mikrofon Android gagal dibuka.';
+            updateMicButtonUi(false);
+            if (state.isTxActive) stopTx();
+            const now = Date.now();
+            if (now - state.lastMicErrorToastAt > 2500) {
+                state.lastMicErrorToastAt = now;
+                showToast(`Mikrofon gagal: ${state.micError}`, 'error');
+            }
         }
 
         function ensureRxAudioGraph() {
@@ -2215,6 +2261,18 @@
                     return;
                 }
 
+                if (window.AndroidRadio
+                        && typeof window.AndroidRadio.startNativeMicCapture === 'function'
+                        && !window.AndroidRadio.startNativeMicCapture()) {
+                    state.micAvailable = false;
+                    state.micError = 'Android gagal membuka mikrofon.';
+                    if (state.isTxLatched) resetPttLatchUi();
+                    updateMicButtonUi(false);
+                    showToast(`TX tidak aktif: ${state.micError}`, 'error');
+                    updatePttLockState();
+                    return;
+                }
+
                 state.isTxActive = true;
                 state.txStartTimestamp = Date.now();
                 txAccumChunks = [];
@@ -2275,6 +2333,10 @@
                 txStartInProgress = false;
             }
             if (!state.isTxActive) return;
+            if (window.AndroidRadio
+                    && typeof window.AndroidRadio.stopNativeMicCapture === 'function') {
+                window.AndroidRadio.stopNativeMicCapture();
+            }
             clearTimeout(txMaxDurationTimeout);
             flushTxAudioBuffer();
             state.isTxActive = false;
@@ -2317,6 +2379,10 @@
 
         function abortTxDueToCollision(winnerCallerId) {
             if (!state.isTxActive) return;
+            if (window.AndroidRadio
+                    && typeof window.AndroidRadio.stopNativeMicCapture === 'function') {
+                window.AndroidRadio.stopNativeMicCapture();
+            }
             clearTimeout(txMaxDurationTimeout);
             state.isTxActive = false;
             state.txStartTimestamp = 0;

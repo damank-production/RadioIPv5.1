@@ -8,10 +8,15 @@ import android.media.AudioManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothProfile;
 import android.net.Uri;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
+import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -23,8 +28,12 @@ import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class MainActivity extends Activity {
     private static final int REQUEST_RECORD_AUDIO = 10;
+    private static final int NATIVE_RECORD_AUDIO_RATE = 16000;
+    private static final int NATIVE_RECORD_AUDIO_CHUNK_SAMPLES = 2048;
     private static final String APP_ORIGIN = "https://appassets.androidplatform.net";
 
     private WebView webView;
@@ -36,6 +45,10 @@ public class MainActivity extends Activity {
             focusChange -> { };
     private volatile boolean scanningPttKey;
     private volatile int mappedPttKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private final AtomicInteger micCaptureGeneration = new AtomicInteger();
+    private volatile AudioRecord nativeMicRecorder;
+    private volatile Thread nativeMicThread;
+    private volatile boolean nativeMicCapturing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -210,10 +223,182 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean hasRecordAudioPermission() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private synchronized boolean startNativeMicCapture() {
+        if (nativeMicCapturing && nativeMicRecorder != null
+                && nativeMicRecorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+            return true;
+        }
+        if (!hasRecordAudioPermission()) {
+            postNativeMicError("Izin mikrofon Android belum diberikan.");
+            return false;
+        }
+
+        stopNativeMicCapture();
+        int minBufferBytes = AudioRecord.getMinBufferSize(
+                NATIVE_RECORD_AUDIO_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        if (minBufferBytes <= 0) {
+            postNativeMicError("Perangkat tidak mendukung input audio 16 kHz.");
+            return false;
+        }
+
+        int bufferBytes = Math.max(minBufferBytes, NATIVE_RECORD_AUDIO_CHUNK_SAMPLES * 4);
+        AudioRecord recorder = createAudioRecord(
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION, bufferBytes);
+        if (recorder == null) {
+            recorder = createAudioRecord(MediaRecorder.AudioSource.MIC, bufferBytes);
+        }
+        if (recorder == null) {
+            postNativeMicError("Android gagal membuka mikrofon. Tutup aplikasi lain yang memakai mic.");
+            return false;
+        }
+
+        try {
+            recorder.startRecording();
+            if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                recorder.release();
+                postNativeMicError("Android tidak memulai perekaman mikrofon.");
+                return false;
+            }
+        } catch (IllegalStateException exception) {
+            recorder.release();
+            postNativeMicError("Mikrofon tidak dapat dimulai: " + exception.getMessage());
+            return false;
+        }
+
+        final AudioRecord activeRecorder = recorder;
+        final int generation = micCaptureGeneration.incrementAndGet();
+        nativeMicRecorder = activeRecorder;
+        nativeMicCapturing = true;
+        nativeMicThread = new Thread(() -> captureMicrophone(activeRecorder, generation),
+                "RGR-Native-Microphone");
+        nativeMicThread.start();
+        return true;
+    }
+
+    private AudioRecord createAudioRecord(int source, int bufferBytes) {
+        AudioRecord recorder = null;
+        try {
+            recorder = new AudioRecord(
+                    source,
+                    NATIVE_RECORD_AUDIO_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes);
+            if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                recorder.release();
+                return null;
+            }
+            return recorder;
+        } catch (IllegalArgumentException | SecurityException exception) {
+            if (recorder != null) recorder.release();
+            return null;
+        }
+    }
+
+    private void captureMicrophone(AudioRecord recorder, int generation) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+        short[] samples = new short[NATIVE_RECORD_AUDIO_CHUNK_SAMPLES];
+        try {
+            while (nativeMicCapturing && generation == micCaptureGeneration.get()) {
+                int count = recorder.read(samples, 0, samples.length);
+                if (count > 0) {
+                    byte[] pcm = new byte[count * 2];
+                    for (int i = 0; i < count; i++) {
+                        pcm[i * 2] = (byte) (samples[i] & 0xff);
+                        pcm[i * 2 + 1] = (byte) ((samples[i] >> 8) & 0xff);
+                    }
+                    postNativeMicSamples(Base64.encodeToString(pcm, Base64.NO_WRAP));
+                } else if (count < 0 && nativeMicCapturing) {
+                    postNativeMicError("Android gagal membaca audio mikrofon (" + count + ").");
+                    break;
+                }
+            }
+        } finally {
+            if (generation == micCaptureGeneration.get()) nativeMicCapturing = false;
+        }
+    }
+
+    private void postNativeMicSamples(String base64Pcm) {
+        WebView view = webView;
+        if (view == null) return;
+        view.post(() -> {
+            if (webView != view) return;
+            view.evaluateJavascript(
+                    "if (typeof window.onNativeMicSamples === 'function') "
+                            + "window.onNativeMicSamples("
+                            + org.json.JSONObject.quote(base64Pcm) + ", "
+                            + NATIVE_RECORD_AUDIO_RATE + ");",
+                    null);
+        });
+    }
+
+    private void postNativeMicError(String message) {
+        WebView view = webView;
+        if (view == null) return;
+        view.post(() -> {
+            if (webView != view) return;
+            view.evaluateJavascript(
+                    "if (typeof window.onNativeMicError === 'function') "
+                            + "window.onNativeMicError("
+                            + org.json.JSONObject.quote(message) + ");",
+                    null);
+        });
+    }
+
+    private synchronized void stopNativeMicCapture() {
+        nativeMicCapturing = false;
+        micCaptureGeneration.incrementAndGet();
+        AudioRecord recorder = nativeMicRecorder;
+        nativeMicRecorder = null;
+        Thread captureThread = nativeMicThread;
+        nativeMicThread = null;
+
+        if (recorder != null) {
+            try {
+                if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop();
+                }
+            } catch (IllegalStateException ignored) {
+                // The recorder can already be stopped if Android revoked the input.
+            }
+        }
+        if (captureThread != null && captureThread != Thread.currentThread()) {
+            try {
+                captureThread.join(250);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (recorder != null) recorder.release();
+    }
+
     private final class RadioBridge {
         @JavascriptInterface
         public void setAudioCommunicationMode(boolean enabled) {
             runOnUiThread(() -> MainActivity.this.setAudioCommunicationMode(enabled));
+        }
+
+        @JavascriptInterface
+        public boolean hasRecordAudioPermission() {
+            return MainActivity.this.hasRecordAudioPermission();
+        }
+
+        @JavascriptInterface
+        public boolean startNativeMicCapture() {
+            return MainActivity.this.startNativeMicCapture();
+        }
+
+        @JavascriptInterface
+        public void stopNativeMicCapture() {
+            MainActivity.this.stopNativeMicCapture();
         }
 
         @JavascriptInterface
@@ -327,6 +512,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopNativeMicCapture();
         setAudioCommunicationMode(false);
         if (pendingWebPermission != null) {
             pendingWebPermission.deny();
