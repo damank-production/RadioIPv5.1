@@ -196,6 +196,12 @@
                         </svg>
                         <span id="btn-mic-label">MIC</span>
                     </button>
+                    <button type="button" id="btn-headset-mode" onclick="toggleHeadsetMode()" title="Aktifkan mode headset" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 002 2h1v-6H6a2 2 0 00-2 2v2zm16 0a2 2 0 01-2 2h-1v-6h1a2 2 0 012 2v2zM18 16v1a3 3 0 01-3 3h-2" />
+                        </svg>
+                        <span id="btn-headset-label">MODE HT</span>
+                    </button>
                     <button type="button" onclick="logoutUserSession()" title="Keluar / Ganti Unit" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-gray-800/90 hover:bg-red-950/70 text-gray-300 hover:text-red-300 border border-gray-700 hover:border-red-500/40 transition">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -384,6 +390,28 @@
             </div>
 
             <div class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
+                <!-- Mode Headset & Pemindaian Tombol PTT -->
+                <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="font-semibold text-gray-200 block">Mode Headset</span>
+                            <span class="text-[10px] text-gray-500">Aktifkan PTT menggunakan tombol headset atau perangkat fisik</span>
+                        </div>
+                        <button type="button" id="drawer-headset-toggle" onclick="toggleHeadsetMode()" class="px-3 py-1.5 rounded-lg border border-gray-700 bg-panel text-gray-300 text-[11px] font-bold transition">
+                            MODE HT
+                        </button>
+                    </div>
+                    <div class="pt-2 border-t border-gray-800/80 flex items-center gap-2">
+                        <div class="flex-1 min-w-0">
+                            <span class="text-[9px] font-mono uppercase text-gray-500 block">Tombol PTT</span>
+                            <span id="ptt-key-status" class="text-[11px] font-mono font-bold text-sky-400 truncate block">SPACE</span>
+                        </div>
+                        <button type="button" id="btn-scan-ptt" onclick="startPttKeyScan()" class="px-3 py-2 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 text-[11px] font-bold shrink-0 transition">
+                            Pindai Tombol PTT
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Mode Sinyal Seluler -->
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
                     <div class="flex items-center justify-between">
@@ -516,7 +544,10 @@
             NETWORK_CODE: 'rgr_ptt_net_code_v3',
             ACTIVE_ROOM: 'rgr_ptt_active_room_v3',
             AUDIO_SETTINGS_PREFIX: 'rgr_ptt_audio_cfg_v3_',
-            AUDIO_SETTINGS_LAST: 'rgr_ptt_audio_cfg_last_v3'
+            AUDIO_SETTINGS_LAST: 'rgr_ptt_audio_cfg_last_v3',
+            HEADSET_MODE: 'rgr_ptt_headset_mode_v3',
+            PTT_KEYBOARD_KEY: 'rgr_ptt_keyboard_key_v3',
+            PTT_GAMEPAD_BUTTON: 'rgr_ptt_gamepad_button_v3'
         };
 
         const DEFAULT_AUDIO_CONFIG = {
@@ -582,6 +613,10 @@
             audioReady: false,
             micAvailable: false,
             codecMode: '3g',
+            headsetMode: false,
+            pttKeyboardCode: 'Space',
+            pttKeyboardLabel: 'SPACE',
+            pttGamepadMapping: null,
             settings: {
                 rxVolume: 0.90,
                 micGain: 1.25,
@@ -632,6 +667,10 @@
         let presenceInterval = null;
         let peerCleanupInterval = null;
         let wakeLockObj = null;
+        let pttScanActive = false;
+        let pttScanTimeout = null;
+        let pttGamepadPollId = null;
+        let pttGamepadHeld = false;
 
         function getBaseTopic() {
             return `rgrcommunity/v2/${state.networkCode}`;
@@ -814,6 +853,18 @@
             const urlParams = new URLSearchParams(window.location.search);
             const urlGroup = urlParams.get('group');
             const urlRoom = urlParams.get('room');
+
+            state.headsetMode = safeStorageGet(STORAGE_KEYS.HEADSET_MODE) === 'true';
+            state.pttKeyboardCode = safeStorageGet(STORAGE_KEYS.PTT_KEYBOARD_KEY) || 'Space';
+            const savedPttLabel = safeStorageGet(STORAGE_KEYS.PTT_KEYBOARD_KEY + '_label');
+            state.pttKeyboardLabel = savedPttLabel || (state.pttKeyboardCode === 'Space' ? 'SPACE' : state.pttKeyboardCode);
+            try {
+                state.pttGamepadMapping = JSON.parse(safeStorageGet(STORAGE_KEYS.PTT_GAMEPAD_BUTTON) || 'null');
+            } catch (e) {
+                state.pttGamepadMapping = null;
+            }
+            updateHeadsetModeUi();
+            updatePttKeyStatus();
 
             const savedNet = urlGroup || getFirstAvailableStorage([
                 STORAGE_KEYS.NETWORK_CODE,
@@ -1276,7 +1327,7 @@
                         audio: {
                             noiseSuppression: true,
                             echoCancellation: true,
-                            autoGainControl: false
+                            autoGainControl: state.headsetMode ? true : false
                         }
                     });
                     state.micAvailable = true;
@@ -1825,7 +1876,9 @@
                 if (iconLock) iconLock.classList.add('hidden');
                 mainLabel.textContent = 'ON AIR';
                 mainLabel.className = 'font-extrabold text-sm tracking-wider text-white';
-                subLabel.textContent = state.isTxLatched ? 'TERKUNCI' : 'LEPAS SELESAI';
+                subLabel.textContent = state.isTxLatched
+                    ? 'TERKUNCI'
+                    : (state.headsetMode ? 'KETUK UNTUK SELESAI' : 'LEPAS SELESAI');
                 subLabel.className = 'text-[9px] font-mono text-red-200 truncate max-w-[116px]';
 
                 if (latchBtn) {
@@ -1889,7 +1942,9 @@
             if (iconLock) iconLock.classList.add('hidden');
             mainLabel.textContent = 'TEKAN PTT';
             mainLabel.className = 'font-extrabold text-sm tracking-wider text-white';
-            subLabel.textContent = 'TAHAN BICARA';
+            subLabel.textContent = state.headsetMode
+                ? `PTT: ${state.pttKeyboardLabel || 'SPACE'}`
+                : 'TAHAN BICARA';
             subLabel.className = 'text-[9px] font-mono text-gray-400 truncate max-w-[116px]';
 
             if (latchBtn) {
@@ -1904,6 +1959,214 @@
             const btn = document.getElementById('btn-ptt-latch');
             if (dot) dot.className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
             if (btn) btn.classList.remove('border-red-500/60', 'text-red-300');
+        }
+
+        function toggleHeadsetMode() {
+            state.headsetMode = !state.headsetMode;
+            safeStorageSet(STORAGE_KEYS.HEADSET_MODE, String(state.headsetMode));
+            updateHeadsetModeUi();
+
+            if (state.headsetMode) {
+                initAudioSystem(false);
+                setupHeadsetMediaSession();
+                showToast('Mode headset aktif. PTT dapat menggunakan tombol yang dipindai.', 'success');
+            } else {
+                showToast('Mode HT dipulihkan.', 'info');
+            }
+        }
+
+        function updateHeadsetModeUi() {
+            const headerBtn = document.getElementById('btn-headset-mode');
+            const headerLabel = document.getElementById('btn-headset-label');
+            const drawerBtn = document.getElementById('drawer-headset-toggle');
+            const pttSubLabel = document.getElementById('ptt-sub-label');
+
+            if (headerBtn && headerLabel) {
+                if (state.headsetMode) {
+                    headerBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 transition shadow-sm';
+                    headerLabel.textContent = 'MODE HEADSET';
+                    headerBtn.title = 'Kembali ke mode HT';
+                } else {
+                    headerBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition shadow-sm';
+                    headerLabel.textContent = 'MODE HT';
+                    headerBtn.title = 'Aktifkan mode headset';
+                }
+            }
+
+            if (drawerBtn) {
+                if (state.headsetMode) {
+                    drawerBtn.className = 'px-3 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 text-[11px] font-bold transition';
+                    drawerBtn.textContent = 'HEADSET AKTIF';
+                } else {
+                    drawerBtn.className = 'px-3 py-1.5 rounded-lg border border-gray-700 bg-panel text-gray-300 text-[11px] font-bold transition';
+                    drawerBtn.textContent = 'MODE HT';
+                }
+            }
+
+            if (pttSubLabel && !state.isTxActive) {
+                pttSubLabel.textContent = state.headsetMode
+                    ? `KETUK PTT: ${state.pttKeyboardLabel || 'SPACE'}`
+                    : 'TAHAN BICARA';
+            }
+            updatePttKeyStatus();
+        }
+
+        function getPttKeyLabel(event) {
+            if (event.code === 'Space') return 'SPACE';
+            if (event.code === 'Enter') return 'ENTER';
+            if (event.code === 'ControlLeft') return 'CTRL KIRI';
+            if (event.code === 'ControlRight') return 'CTRL KANAN';
+            if (event.code === 'ShiftLeft') return 'SHIFT KIRI';
+            if (event.code === 'ShiftRight') return 'SHIFT KANAN';
+            if (event.code === 'AltLeft') return 'ALT KIRI';
+            if (event.code === 'AltRight') return 'ALT KANAN';
+            if (event.code === 'MediaPlayPause') return 'MEDIA PLAY/PAUSE';
+            if (event.code === 'MediaTrackNext') return 'MEDIA NEXT';
+            if (event.code === 'MediaTrackPrevious') return 'MEDIA PREVIOUS';
+            if (event.code && event.code.startsWith('Key')) return event.code.substring(3);
+            if (event.code && event.code.startsWith('Digit')) return event.code.substring(5);
+            return event.key || event.code || 'TOMBOL';
+        }
+
+        function isAssignedPttKeyboardKey(event) {
+            if (!state.headsetMode) return event.code === 'Space';
+            return !!state.pttKeyboardCode && event.code === state.pttKeyboardCode;
+        }
+
+        function startPttFromAssignedInput() {
+            if (state.headsetMode && state.isTxActive) {
+                if (!state.isTxLatched) stopTx();
+                return;
+            }
+
+            const busyInfo = getChannelBusyInfo();
+            if (busyInfo.busy) {
+                handleBlockedPttAttempt(busyInfo.speakerName);
+                return;
+            }
+            if (!state.isTxLatched) startTx();
+        }
+
+        function assignPttKeyboardKey(code, label) {
+            state.pttKeyboardCode = code;
+            state.pttKeyboardLabel = label;
+            state.pttGamepadMapping = null;
+            safeStorageSet(STORAGE_KEYS.PTT_KEYBOARD_KEY, code);
+            safeStorageSet(STORAGE_KEYS.PTT_KEYBOARD_KEY + '_label', label);
+            safeStorageSet(STORAGE_KEYS.PTT_GAMEPAD_BUTTON, 'null');
+            finishPttKeyScan(`${label} disimpan sebagai tombol PTT.`);
+        }
+
+        function assignPttGamepadButton(index, buttonIndex) {
+            state.pttGamepadMapping = { index, buttonIndex };
+            safeStorageSet(STORAGE_KEYS.PTT_GAMEPAD_BUTTON, JSON.stringify(state.pttGamepadMapping));
+            finishPttKeyScan(`GAMEPAD ${index + 1} / TOMBOL ${buttonIndex + 1} disimpan.`);
+        }
+
+        function updatePttKeyStatus() {
+            const status = document.getElementById('ptt-key-status');
+            if (!status) return;
+            if (state.pttGamepadMapping) {
+                status.textContent = `GAMEPAD ${state.pttGamepadMapping.index + 1} / TOMBOL ${state.pttGamepadMapping.buttonIndex + 1}`;
+            } else {
+                status.textContent = state.pttKeyboardLabel || 'SPACE';
+            }
+        }
+
+        function startPttKeyScan() {
+            if (pttScanActive) {
+                cancelPttKeyScan();
+                return;
+            }
+            pttScanActive = true;
+            const btn = document.getElementById('btn-scan-ptt');
+            const status = document.getElementById('ptt-key-status');
+            if (btn) {
+                btn.textContent = 'Tekan Tombol / ESC batal';
+                btn.className = 'px-3 py-2 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold shrink-0 transition';
+            }
+            if (status) status.textContent = 'MEMINDAI... TEKAN TOMBOL PTT';
+            showToast('Tekan tombol PTT headset, keyboard, atau gamepad.', 'info');
+            pttScanTimeout = setTimeout(cancelPttKeyScan, 10000);
+        }
+
+        function finishPttKeyScan(message) {
+            pttScanActive = false;
+            clearTimeout(pttScanTimeout);
+            pttScanTimeout = null;
+            const btn = document.getElementById('btn-scan-ptt');
+            if (btn) {
+                btn.textContent = 'Pindai Tombol PTT';
+                btn.className = 'px-3 py-2 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 text-[11px] font-bold shrink-0 transition';
+            }
+            updatePttKeyStatus();
+            updateHeadsetModeUi();
+            showToast(message, 'success');
+        }
+
+        function cancelPttKeyScan() {
+            if (!pttScanActive) return;
+            pttScanActive = false;
+            clearTimeout(pttScanTimeout);
+            pttScanTimeout = null;
+            const btn = document.getElementById('btn-scan-ptt');
+            if (btn) {
+                btn.textContent = 'Pindai Tombol PTT';
+                btn.className = 'px-3 py-2 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 text-[11px] font-bold shrink-0 transition';
+            }
+            updatePttKeyStatus();
+            showToast('Pemindaian tombol dibatalkan.', 'info');
+        }
+
+        function startPttGamepadLoop() {
+            if (pttGamepadPollId) return;
+
+            const poll = () => {
+                if (!navigator.getGamepads) {
+                    pttGamepadPollId = requestAnimationFrame(poll);
+                    return;
+                }
+
+                const pads = navigator.getGamepads();
+                if (pttScanActive) {
+                    for (let index = 0; index < pads.length; index++) {
+                        const pad = pads[index];
+                        if (!pad) continue;
+                        for (let buttonIndex = 0; buttonIndex < pad.buttons.length; buttonIndex++) {
+                            if (pad.buttons[buttonIndex].pressed) {
+                                assignPttGamepadButton(index, buttonIndex);
+                                return requestAnimationFrame(poll);
+                            }
+                        }
+                    }
+                } else if (state.headsetMode && state.pttGamepadMapping) {
+                    const pad = pads[state.pttGamepadMapping.index];
+                    const button = pad && pad.buttons[state.pttGamepadMapping.buttonIndex];
+                    const pressed = !!(button && button.pressed);
+                    if (pressed && !pttGamepadHeld) {
+                        pttGamepadHeld = true;
+                        startPttFromAssignedInput();
+                    } else if (!pressed && pttGamepadHeld) {
+                        pttGamepadHeld = false;
+                    }
+                } else if (pttGamepadHeld) {
+                    pttGamepadHeld = false;
+                }
+                pttGamepadPollId = requestAnimationFrame(poll);
+            };
+            pttGamepadPollId = requestAnimationFrame(poll);
+        }
+
+        function setupHeadsetMediaSession() {
+            if (!('mediaSession' in navigator) || !state.headsetMode) return;
+            try {
+                navigator.mediaSession.setActionHandler('play', () => {
+                    startPttFromAssignedInput();
+                });
+                navigator.mediaSession.setActionHandler('pause', () => {
+                    if (state.isTxActive && !state.isTxLatched) stopTx();
+                });
+            } catch (e) {}
         }
 
         function setupPttControls() {
@@ -1942,30 +2205,37 @@
             });
 
             window.addEventListener('keydown', (e) => {
-                if (!state.isLoggedIn) return;
-                if (e.code === 'Space' && !e.repeat) {
-                    const tag = document.activeElement ? document.activeElement.tagName : '';
-                    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
-                    e.preventDefault();
-
-                    const busyInfo = getChannelBusyInfo();
-                    if (busyInfo.busy) {
-                        handleBlockedPttAttempt(busyInfo.speakerName);
+                if (pttScanActive) {
+                    if (e.code === 'Escape') {
+                        cancelPttKeyScan();
                         return;
                     }
+                    if (e.code && !e.repeat) {
+                        assignPttKeyboardKey(e.code, getPttKeyLabel(e));
+                    }
+                    return;
+                }
+                if (!state.isLoggedIn) return;
 
-                    if (!state.isTxLatched) startTx();
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+                if (!e.repeat && isAssignedPttKeyboardKey(e)) {
+                    e.preventDefault();
+                    startPttFromAssignedInput();
                 }
             });
             window.addEventListener('keyup', (e) => {
                 if (!state.isLoggedIn) return;
-                if (e.code === 'Space') {
-                    const tag = document.activeElement ? document.activeElement.tagName : '';
-                    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+                if (isAssignedPttKeyboardKey(e)) {
                     e.preventDefault();
-                    if (state.isTxActive && !state.isTxLatched) stopTx();
+                    if (!state.headsetMode && state.isTxActive && !state.isTxLatched) stopTx();
                 }
             });
+
+            startPttGamepadLoop();
+            setupHeadsetMediaSession();
         }
 
         function togglePttLatch() {
