@@ -224,6 +224,9 @@
                             <span id="pin-cts-state" class="font-bold text-gray-400">IDLE</span>
                         </div>
                     </div>
+                    <p class="text-[10px] leading-relaxed text-amber-300/90">
+                        Fail-safe software melepas RTS saat server terputus. Jika USB/daya FT232 tercabut, keadaan pin tidak bisa dijamin; gunakan isolasi dan bias hardware agar PTT HT default ke posisi terima.
+                    </p>
                 </div>
 
                 <!-- Parameter Polaritas & Mode Trigger -->
@@ -498,6 +501,20 @@
                         <span class="text-gray-300 text-[11px]">Kirim Roger Beep ke HT di Akhir Bicara</span>
                         <input type="checkbox" id="opt-gw-roger" checked onchange="updateGatewayConfig()" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
                     </div>
+                    <div>
+                        <label for="select-gw-roger-tone" class="block text-[10px] text-gray-400 mb-1">Jenis Roger Beep</label>
+                        <select id="select-gw-roger-tone" onchange="updateGatewayConfig()" class="w-full bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200">
+                            <option value="motorola_talkabout">Chirp dua nada (Motorola-style)</option>
+                            <option value="dtmf_motorola">DTMF ANI (*101#)</option>
+                            <option value="dtmf_polisi">DTMF 110 (*8#)</option>
+                            <option value="motorola_mdc">Double beep</option>
+                            <option value="kenwood">Tiga nada</option>
+                            <option value="nextel">Chirp berulang</option>
+                            <option value="repeater_1750">Nada akses repeater 1750 Hz</option>
+                            <option value="nasa_quindar">Nada tunggal 2525 Hz</option>
+                            <option value="1200">Nada tunggal 1200 Hz</option>
+                        </select>
+                    </div>
                 </div>
             </section>
         </div>
@@ -636,9 +653,12 @@
                 connected: false,
                 port: null,
                 rtsActive: false,
+                rtsFault: false,
                 ctsActive: false,
                 polarity: 'normal',
-                pollTimer: null
+                pollTimer: null,
+                polling: false,
+                missingHardwareWarningAt: 0
             },
             config: {
                 uplinkMode: 'vox',
@@ -651,7 +671,8 @@
                 voxHangMs: 750,
                 outVolume: 0.45,
                 jitterBufferMs: 340,
-                rogerToHt: true
+                rogerToHt: true,
+                rogerTone: 'motorola_talkabout'
             }
         };
 
@@ -689,6 +710,7 @@
         let mqttClient = null;
         let mqttConnected = false;
         let presenceInterval = null;
+        let ftdiRtsWriteChain = Promise.resolve();
 
         // ==========================================
         // 2. INISIALISASI HALAMAN GATEWAY
@@ -706,6 +728,12 @@
                         handleFtdiDisconnected('Kabel USB FT232 terlepas!');
                     }
                 });
+            }
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (state.ftdi.connected && state.ftdi.port) {
+                void syncFtdiRtsHardware(false);
             }
         });
 
@@ -775,6 +803,7 @@
             state.config.outVolume = outVolPct / 100;
             state.config.jitterBufferMs = parseInt(document.getElementById('slider-jitter-buf').value, 10);
             state.config.rogerToHt = document.getElementById('opt-gw-roger').checked;
+            state.config.rogerTone = document.getElementById('select-gw-roger-tone').value;
             const autoQ = document.getElementById('opt-gw-auto-quality');
             state.autoQualityAdapt = autoQ ? autoQ.checked : true;
 
@@ -865,45 +894,84 @@
 
         async function disconnectFtdi() {
             stopFtdiCtsPolling();
-            if (state.ftdi.port) {
+            await emergencyReleaseAll(false);
+            const port = state.ftdi.port;
+            state.ftdi.connected = false;
+            state.ftdi.port = null;
+            if (port) {
                 try {
                     const idleVal = state.ftdi.polarity === 'inverted';
-                    await state.ftdi.port.setSignals({ requestToSend: idleVal, dataTerminalReady: false });
-                    await state.ftdi.port.close();
-                } catch (e) {}
+                    await port.setSignals({ requestToSend: idleVal, dataTerminalReady: false });
+                    await port.close();
+                } catch (error) {
+                    state.ftdi.connected = true;
+                    state.ftdi.port = port;
+                    state.ftdi.rtsFault = true;
+                    updateFtdiUi();
+                    addGatewayLog('FTDI-232', `Gagal menutup port dengan normal: ${error.message}`, 'sys');
+                    showToast('Port FT232 gagal ditutup normal; status RTS tidak diketahui. Periksa HT dan coba putuskan lagi.', 'error');
+                    return;
+                }
             }
-            handleFtdiDisconnected('Koneksi USB FT232 diputus.');
+            state.ftdi.rtsActive = false;
+            state.ftdi.ctsActive = false;
+            state.ftdi.rtsFault = false;
+            updateFtdiUi();
+            showToast('Koneksi USB FT232 diputus.', 'info');
         }
 
-        function handleFtdiDisconnected(msg) {
+        async function handleFtdiDisconnected(msg) {
+            const wasTransmitting = state.downlinkActive || state.uplinkActive || state.manualForceTx;
             stopFtdiCtsPolling();
             state.ftdi.port = null;
             state.ftdi.connected = false;
             state.ftdi.rtsActive = false;
             state.ftdi.ctsActive = false;
+            state.ftdi.rtsFault = wasTransmitting;
+            if (wasTransmitting) {
+                addGatewayLog('FAIL-SAFE', 'FT232 terputus saat transmisi; status fisik RTS tidak dapat diverifikasi.', 'sys');
+            }
+            await emergencyReleaseAll(false);
             updateFtdiUi();
-            showToast(msg, 'info');
+            showToast(wasTransmitting ? `${msg} Periksa HT: RTS mungkin tidak dapat dilepas setelah USB terputus.` : msg, 'error');
         }
 
         async function syncFtdiRtsHardware(forceAssert = null) {
             const shouldAssert = forceAssert !== null ? forceAssert : state.downlinkActive;
             state.ftdi.rtsActive = shouldAssert;
 
-            if (state.ftdi.connected && state.ftdi.port) {
-                const pinState = state.ftdi.polarity === 'inverted' ? !shouldAssert : shouldAssert;
-                try {
-                    await state.ftdi.port.setSignals({ requestToSend: pinState });
-                } catch (e) {
-                    console.warn('Error setting RTS:', e);
-                }
-            }
             updateFtdiUi();
+            if (!state.ftdi.connected || !state.ftdi.port) return false;
+
+            const port = state.ftdi.port;
+            const pinState = state.ftdi.polarity === 'inverted' ? !shouldAssert : shouldAssert;
+            const write = ftdiRtsWriteChain.catch(() => {}).then(async () => {
+                if (!state.ftdi.connected || state.ftdi.port !== port) return false;
+                await port.setSignals({ requestToSend: pinState });
+                return true;
+            });
+            ftdiRtsWriteChain = write;
+
+            try {
+                const written = await write;
+                state.ftdi.rtsFault = !written;
+                updateFtdiUi();
+                return written;
+            } catch (error) {
+                state.ftdi.rtsFault = true;
+                addGatewayLog('FTDI-232', `Gagal mengatur RTS: ${error.message}`, 'sys');
+                showToast('Gagal mengatur RTS. Periksa koneksi FT232 dan rangkaian PTT.', 'error');
+                updateFtdiUi();
+                return false;
+            }
         }
 
         function startFtdiCtsPolling() {
             stopFtdiCtsPolling();
             state.ftdi.pollTimer = setInterval(async () => {
                 if (!state.ftdi.connected || !state.ftdi.port) return;
+                if (state.ftdi.polling) return;
+                state.ftdi.polling = true;
                 try {
                     const signals = await state.ftdi.port.getSignals();
                     const cts = !!signals.clearToSend;
@@ -917,7 +985,11 @@
                             stopUplinkFromHt();
                         }
                     }
-                } catch (e) {}
+                } catch (error) {
+                    await handleFtdiDisconnected(`Gagal membaca status CTS: ${error.message}`);
+                } finally {
+                    state.ftdi.polling = false;
+                }
             }, 100);
         }
 
@@ -929,9 +1001,13 @@
         }
 
         async function testFtdiAndTone() {
+            if (!state.ftdi.connected) {
+                showToast('Hubungkan USB FT232 sebelum menguji PTT dan audio.', 'error');
+                return;
+            }
             if (!state.audioMasterOn) await initGatewayAudio();
             addGatewayLog('KALIBRASI', 'Mengaktifkan RTS FT232 + Nada 1 kHz selama 2 detik...', 'sys');
-            await startDownlinkToHt('TES-KALIBRASI', true);
+            if (!await startDownlinkToHt('TES-KALIBRASI', true)) return;
 
             if (audioCtx && outMasterGain) {
                 const osc = audioCtx.createOscillator();
@@ -946,7 +1022,7 @@
             }
 
             setTimeout(() => {
-                stopDownlinkToHt(false);
+                stopDownlinkToHt(false, true);
             }, 2000);
         }
 
@@ -961,7 +1037,14 @@
                 btnConn.textContent = 'Putuskan USB FT232';
                 btnConn.className = 'flex-1 py-2 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-300 border border-amber-500/40 font-bold text-xs transition';
 
-                if (state.ftdi.rtsActive) {
+                if (state.ftdi.rtsFault) {
+                    topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> USB FT232: RTS ERROR`;
+                    cardBadge.textContent = 'RTS ERROR';
+                    cardBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    pinRts.textContent = 'RTS UNKNOWN';
+                    pinRts.className = 'font-bold text-amber-300';
+                } else if (state.ftdi.rtsActive) {
                     topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse';
                     topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> USB FT232: PTT ON (RTS)`;
                     cardBadge.textContent = 'PTT ON';
@@ -1219,7 +1302,7 @@
                 uid: myClientUid,
                 roomId: state.activeRoomId,
                 callerId: state.gatewayCallerId,
-                rogerTone: 'motorola_talkabout'
+                rogerTone: state.config.rogerTone
             });
 
             addGatewayLog('UPLINK', 'Transmisi dari HT Analog selesai.', 'uplink');
@@ -1231,9 +1314,23 @@
             if (state.uplinkActive) stopUplinkFromHt();
 
             if (!state.downlinkActive) {
+                if (!state.ftdi.connected || !state.ftdi.port) {
+                    if (Date.now() - state.ftdi.missingHardwareWarningAt > 5000) {
+                        state.ftdi.missingHardwareWarningAt = Date.now();
+                        showToast('Downlink ditolak: hubungkan USB FT232 terlebih dahulu.', 'error');
+                    }
+                    return false;
+                }
                 state.downlinkActive = true;
                 startLcdTimer();
-                await syncFtdiRtsHardware(true);
+                if (!await syncFtdiRtsHardware(true)) {
+                    state.downlinkActive = false;
+                    await syncFtdiRtsHardware(false);
+                    clearTimeout(totSafetyTimer);
+                    stopLcdTimer();
+                    updateFlowDiagramVisuals();
+                    return false;
+                }
                 updateFlowDiagramVisuals();
                 addGatewayLog('DOWNLINK', `User [${callerId}] masuk -> PTT HT Aktif (RTS ON)`, 'downlink');
 
@@ -1241,7 +1338,7 @@
                 if (state.config.totLimitSec > 0) {
                     totSafetyTimer = setTimeout(() => {
                         addGatewayLog('TOT-GUARD', `Batas waktu TOT (${state.config.totLimitSec}d) tercapai! Memutus PTT HT.`, 'sys');
-                        stopDownlinkToHt(false);
+                        stopDownlinkToHt(false, true);
                     }, state.config.totLimitSec * 1000);
                 }
 
@@ -1249,6 +1346,7 @@
                     await new Promise(r => setTimeout(r, state.config.preDelayMs));
                 }
             }
+            return state.downlinkActive;
         }
 
         function resetDownlinkSafetyWatchdog() {
@@ -1257,45 +1355,47 @@
                 downlinkSafetyWatchdog = setTimeout(() => {
                     if (state.downlinkActive && !state.manualForceTx) {
                         addGatewayLog('WATCHDOG', 'Tidak ada paket suara masuk >1.5d, melepas PTT HT otomatis.', 'sys');
-                        stopDownlinkToHt(false);
+                        stopDownlinkToHt(false, true);
                     }
                 }, 1500);
             }
         }
 
-        function stopDownlinkToHt(playRoger = true) {
+        function stopDownlinkToHt(playRoger = true, immediate = false) {
             if (!state.downlinkActive) return;
             clearTimeout(downlinkHangTimer);
             clearTimeout(downlinkSafetyWatchdog);
             clearTimeout(totSafetyTimer);
 
-            if (playRoger && state.config.rogerToHt && audioCtx && outMasterGain) {
-                playGatewayRogerToHt();
-            }
+            const rogerDurationMs = playRoger && state.config.rogerToHt
+                ? playGatewayRogerToHt()
+                : 0;
 
             const hangMs = state.config.hangTimeMs;
             downlinkHangTimer = setTimeout(async () => {
                 state.downlinkActive = false;
                 state.lockoutUntilMs = Date.now() + state.config.guardTimeMs;
-                await syncFtdiRtsHardware(false);
+                const released = await syncFtdiRtsHardware(false);
                 stopLcdTimer();
                 updateFlowDiagramVisuals();
-                addGatewayLog('DOWNLINK', 'PTT HT dilepas (RTS OFF). Kembali ke mode standby.', 'downlink');
-            }, hangMs + (playRoger ? 140 : 0));
+                addGatewayLog('DOWNLINK', released
+                    ? 'PTT HT dilepas (RTS OFF). Kembali ke mode standby.'
+                    : 'RTS tidak terkonfirmasi nonaktif; periksa FT232 dan HT.', 'downlink');
+            }, (immediate ? 0 : hangMs + rogerDurationMs));
         }
 
         async function manualForceDownlink(active) {
             if (active) {
                 if (!state.audioMasterOn) await initGatewayAudio();
                 state.manualForceTx = true;
-                await startDownlinkToHt('OPERATOR-PC', true);
+                if (!await startDownlinkToHt('OPERATOR-PC', true)) state.manualForceTx = false;
             } else if (state.manualForceTx) {
                 state.manualForceTx = false;
                 stopDownlinkToHt(true);
             }
         }
 
-        async function emergencyReleaseAll() {
+        async function emergencyReleaseAll(notify = true) {
             state.manualForceTx = false;
             clearTimeout(downlinkHangTimer);
             clearTimeout(downlinkSafetyWatchdog);
@@ -1304,28 +1404,79 @@
             if (state.uplinkActive) stopUplinkFromHt();
             state.downlinkActive = false;
             state.lockoutUntilMs = Date.now() + state.config.guardTimeMs;
-            await syncFtdiRtsHardware(false);
+            try {
+                await syncFtdiRtsHardware(false);
+            } catch (error) {
+                addGatewayLog('FTDI-232', `Gagal melepas RTS saat fail-safe: ${error.message}`, 'sys');
+                showToast('RTS belum terkonfirmasi nonaktif. Periksa FT232/rangkaian PTT HT.', 'error');
+            }
             stopLcdTimer();
             updateFlowDiagramVisuals();
-            showToast('Semua PTT dilepas & sistem di-reset ke STANDBY.', 'info');
+            if (notify) showToast('Semua PTT dilepas & sistem di-reset ke STANDBY.', 'info');
         }
 
         function playGatewayRogerToHt() {
-            if (!audioCtx || !outMasterGain) return;
-            try {
-                const now = audioCtx.currentTime;
-                const osc = audioCtx.createOscillator();
-                const g = audioCtx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(2400, now);
-                osc.frequency.setValueAtTime(1800, now + 0.055);
-                g.gain.setValueAtTime(0.28, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-                osc.connect(g);
-                g.connect(outMasterGain);
-                osc.start(now);
-                osc.stop(now + 0.13);
-            } catch (e) {}
+            if (!audioCtx || !outMasterGain || audioCtx.state !== 'running') return 0;
+
+            const schedules = {
+                motorola_talkabout: { tones: [[2400, 0.055], [1800, 0.075]], gapMs: 0 },
+                motorola_mdc: { tones: [[1950, 0.045], [1950, 0.065]], gapMs: 30 },
+                kenwood: { tones: [[1200, 0.045], [1500, 0.045], [1900, 0.07]], gapMs: 5 },
+                nextel: { tones: [[1800, 0.032], [2400, 0.032], [1800, 0.032], [2400, 0.05]], gapMs: 2 },
+                nasa_quindar: { tones: [[2525, 0.14]], gapMs: 0 },
+                repeater_1750: { tones: [[1750, 0.16]], gapMs: 0 },
+                '1200': { tones: [[1200, 0.09]], gapMs: 0 }
+            };
+            const dtmfSequences = {
+                dtmf_motorola: ['*', '1', '0', '1', '#'],
+                dtmf_polisi: ['1', '1', '0', '*', '8', '#']
+            };
+            const startAt = audioCtx.currentTime + 0.02;
+            const volume = 0.2 * state.config.outVolume;
+
+            const playTone = (frequencies, start, duration) => {
+                const gain = audioCtx.createGain();
+                const end = start + duration;
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.linearRampToValueAtTime(volume, start + 0.003);
+                gain.gain.setValueAtTime(volume, Math.max(start + 0.004, end - 0.004));
+                gain.gain.exponentialRampToValueAtTime(0.0001, end);
+                gain.connect(outMasterGain);
+                frequencies.forEach(frequency => {
+                    const oscillator = audioCtx.createOscillator();
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(frequency, start);
+                    oscillator.connect(gain);
+                    oscillator.start(start);
+                    oscillator.stop(end + 0.005);
+                });
+            };
+
+            const sequence = dtmfSequences[state.config.rogerTone];
+            if (sequence) {
+                const dtmfFrequencies = {
+                    '0': [941, 1336], '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+                    '4': [770, 1209], '5': [770, 1336], '6': [770, 1477], '7': [852, 1209],
+                    '8': [852, 1336], '9': [852, 1477], '*': [941, 1209], '#': [941, 1477]
+                };
+                const digitDuration = 0.042;
+                const gap = 0.018;
+                sequence.forEach((digit, index) => {
+                    playTone(dtmfFrequencies[digit], startAt + index * (digitDuration + gap), digitDuration);
+                });
+                if (state.config.rogerTone === 'dtmf_polisi') {
+                    playTone([1850], startAt + sequence.length * (digitDuration + gap), 0.035);
+                }
+                return sequence.length * (digitDuration + gap) * 1000 + (state.config.rogerTone === 'dtmf_polisi' ? 35 : 0);
+            }
+
+            const schedule = schedules[state.config.rogerTone] || schedules.motorola_talkabout;
+            let offset = 0;
+            schedule.tones.forEach(([frequency, duration]) => {
+                playTone([frequency], startAt + offset, duration);
+                offset += duration + schedule.gapMs / 1000;
+            });
+            return offset * 1000;
         }
 
         function updateFlowDiagramVisuals() {
@@ -1647,7 +1798,7 @@
             resetDownlinkSafetyWatchdog();
 
             if (!state.downlinkActive) {
-                await startDownlinkToHt(callerId, false);
+                if (!await startDownlinkToHt(callerId, false)) return;
             }
 
             let decodedSamples;
@@ -1762,7 +1913,7 @@
 
         function selectRoom(roomId) {
             if (state.uplinkActive) stopUplinkFromHt();
-            if (state.downlinkActive) stopDownlinkToHt(false);
+            if (state.downlinkActive) stopDownlinkToHt(false, true);
 
             const prevRoom = state.activeRoomId;
             state.activeRoomId = roomId;
@@ -1829,8 +1980,12 @@
             });
 
             mqttClient.on('reconnect', () => updateNetBadge('connecting'));
-            mqttClient.on('offline', () => { mqttConnected = false; updateNetBadge('offline'); });
-            mqttClient.on('error', () => { mqttConnected = false; updateNetBadge('offline'); });
+            mqttClient.on('offline', () => { void handleMqttUnavailable('Koneksi server MQTT terputus.'); });
+            mqttClient.on('close', () => { void handleMqttUnavailable('Koneksi server MQTT ditutup.'); });
+            mqttClient.on('error', (error) => {
+                addGatewayLog('JARINGAN', `Kesalahan MQTT: ${error.message}`, 'sys');
+                void handleMqttUnavailable('Kesalahan koneksi MQTT.');
+            });
 
             mqttClient.on('message', async (topic, payload) => {
                 if (topic.startsWith(`${baseTopic}/audio/`)) {
@@ -1889,6 +2044,16 @@
                 roomId: state.activeRoomId,
                 callerId: state.gatewayCallerId
             });
+        }
+
+        async function handleMqttUnavailable(reason) {
+            const hadActiveTransmission = state.downlinkActive || state.uplinkActive || state.manualForceTx;
+            mqttConnected = false;
+            updateNetBadge('offline');
+            if (!hadActiveTransmission) return;
+
+            addGatewayLog('FAIL-SAFE', `${reason} Melepas RTS dan menghentikan transmisi.`, 'sys');
+            await emergencyReleaseAll(false);
         }
 
         function updateOnlinePeersBadge() {

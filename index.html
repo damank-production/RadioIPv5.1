@@ -486,6 +486,7 @@
                                 <option value="motorola_mdc">Motorola GP/MDC (Double Beep)</option>
                                 <option value="kenwood">Kenwood KPG (3-Nada)</option>
                                 <option value="nextel">Nextel / iDEN Chirp</option>
+                                <option value="repeater_1750">Nada akses repeater (1750 Hz)</option>
                                 <option value="nasa_quindar">NASA Apollo (2525 Hz)</option>
                                 <option value="1200">Standar Single (1200 Hz)</option>
                             </select>
@@ -2569,6 +2570,8 @@
                 setTimeout(() => playBeep(2400, 0.032, 0.20), 34);
                 setTimeout(() => playBeep(1800, 0.032, 0.20), 68);
                 setTimeout(() => playBeep(2400, 0.050, 0.20), 102);
+            } else if (tone === 'repeater_1750') {
+                playBeep(1750, 0.16, 0.20);
             } else if (tone === 'nasa_quindar') {
                 playBeep(2525, 0.14, 0.18);
             } else {
