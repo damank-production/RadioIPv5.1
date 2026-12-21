@@ -576,9 +576,9 @@
         ];
 
         const CODEC_CONFIGS = {
-            edge: { id: 1, shortTag: 'EDGE 24k', sampleRate: 6000, type: 'adpcm', batchSamples: 720 },
-            '3g': { id: 2, shortTag: '3G 32k',   sampleRate: 8000, type: 'adpcm', batchSamples: 960 },
-            hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 960 }
+            edge: { id: 1, shortTag: 'EDGE 24k', sampleRate: 6000, type: 'adpcm', batchSamples: 480 },
+            '3g': { id: 2, shortTag: '3G 32k',   sampleRate: 8000, type: 'adpcm', batchSamples: 640 },
+            hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 640 }
         };
 
         // Server Broker WSS yang sama persis dengan index.html
@@ -658,6 +658,11 @@
         let rxEndDelayTimeout = null;
         let lastPacketArrivalMs = 0;
         let estimatedJitterMs = 0;
+        let lastRxSequence = -1;
+        let lastRxPacketSpeaker = null;
+        let lastRxCodecId = null;
+        let lastRxDecodedSamples = null;
+        let lastRxSampleRate = 0;
 
         // Networking (MQTT + BroadcastChannel) & WakeLock
         let mqttClient = null;
@@ -1727,6 +1732,24 @@
 
             const callerId = textDecoder.decode(bytes.subarray(7 + uidLen, payloadOffset)) || 'UNIT-RX';
             const payload = bytes.subarray(payloadOffset);
+            const seq = (bytes[3] << 8) | bytes[4];
+
+            if (!state.isRxActive || state.activeSpeakerUid !== senderUid) {
+                setIncomingRxState(true, callerId, senderUid);
+            }
+
+            let missingPackets = 0;
+            if (lastRxPacketSpeaker === senderUid && lastRxCodecId === codecId && lastRxSequence >= 0) {
+                const seqDelta = (seq - lastRxSequence + 65536) % 65536;
+                if (seqDelta === 0) return;
+                if (seqDelta > 1 && seqDelta <= 4) {
+                    missingPackets = seqDelta - 1;
+                } else if (seqDelta > 32768) {
+                    lastRxSequence = -1;
+                    lastPacketArrivalMs = 0;
+                    estimatedJitterMs = 0;
+                }
+            }
 
             const nowMs = performance.now();
             if (lastPacketArrivalMs > 0) {
@@ -1753,9 +1776,6 @@
             state.lastRxActivityAt = Date.now();
 
             clearTimeout(rxEndDelayTimeout);
-            if (!state.isRxActive || state.activeSpeakerUid !== senderUid) {
-                setIncomingRxState(true, callerId, senderUid);
-            }
 
             let decodedSamples;
             let sampleRate = 8000;
@@ -1770,6 +1790,22 @@
                 decodedSamples = decodeUlaw(payload);
             }
 
+            if (missingPackets && lastRxDecodedSamples && lastRxSampleRate === sampleRate) {
+                for (let i = 0; i < missingPackets; i++) {
+                    const concealment = new Float32Array(lastRxDecodedSamples.length);
+                    const attenuation = Math.pow(0.45, i + 1);
+                    for (let j = 0; j < concealment.length; j++) {
+                        concealment[j] = lastRxDecodedSamples[j] * attenuation;
+                    }
+                    scheduleRxAudioPlayback(concealment, sampleRate);
+                }
+            }
+
+            lastRxSequence = seq;
+            lastRxPacketSpeaker = senderUid;
+            lastRxCodecId = codecId;
+            lastRxSampleRate = sampleRate;
+            lastRxDecodedSamples = decodedSamples.slice();
             scheduleRxAudioPlayback(decodedSamples, sampleRate);
         }
 
@@ -1811,8 +1847,10 @@
 
             const now = audioCtx.currentTime;
             const jitterSec = state.settings.jitterBufferMs / 1000;
-            if (rxNextPlayTime < now || rxNextPlayTime > now + 1.5) {
+            if (rxNextPlayTime === 0 || rxNextPlayTime > now + 1.5) {
                 rxNextPlayTime = now + jitterSec;
+            } else if (rxNextPlayTime < now) {
+                rxNextPlayTime = now + 0.015;
             }
             src.start(rxNextPlayTime);
             rxNextPlayTime += buffer.duration;
@@ -2415,6 +2453,15 @@
         }
 
         function setIncomingRxState(active, callerId = null, speakerUid = null) {
+            if (!active || (speakerUid && speakerUid !== state.activeSpeakerUid)) {
+                lastRxSequence = -1;
+                lastRxPacketSpeaker = null;
+                lastRxCodecId = null;
+                lastRxDecodedSamples = null;
+                lastRxSampleRate = 0;
+                lastPacketArrivalMs = 0;
+                estimatedJitterMs = 0;
+            }
             state.isRxActive = active;
             const box = document.getElementById('incoming-caller-box');
             const dot = document.getElementById('incoming-caller-dot');

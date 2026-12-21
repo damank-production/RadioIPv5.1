@@ -1868,8 +1868,7 @@
             if (rxNextPlayTime === 0 || rxNextPlayTime > now + 1.8) {
                 rxNextPlayTime = now + jitterSec;
             } else if (rxNextPlayTime < now) {
-                const lag = now - rxNextPlayTime;
-                rxNextPlayTime = lag < 0.09 ? (now + 0.015) : (now + jitterSec);
+                rxNextPlayTime = now + 0.015;
             }
 
             src.start(rxNextPlayTime);
