@@ -416,7 +416,7 @@
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
                     <div class="flex items-center justify-between">
                         <span class="font-semibold text-gray-200">Mode Jaringan Seluler</span>
-                        <span id="jitter-status-text" class="text-[10px] font-mono text-sky-400">Buffer: 140 ms</span>
+                        <span id="jitter-status-text" class="text-[10px] font-mono text-sky-400">Buffer: 200 ms</span>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
                         <button type="button" id="codec-edge" onclick="setCodecMode('edge')" class="py-2 px-1 rounded-lg border border-gray-700 bg-panel text-gray-400 text-[11px] font-semibold text-center transition">
@@ -452,9 +452,9 @@
                     <div>
                         <div class="flex justify-between mb-1">
                             <span class="text-gray-300 font-medium">Penyangga Anti-Putus (Buffer)</span>
-                            <span id="val-jitter-buf" class="font-mono text-sky-400 font-bold">140 ms</span>
+                            <span id="val-jitter-buf" class="font-mono text-sky-400 font-bold">200 ms</span>
                         </div>
-                        <input type="range" id="slider-jitter-buf" min="140" max="600" step="20" value="140" oninput="updateAudioParams()" class="w-full">
+                        <input type="range" id="slider-jitter-buf" min="140" max="600" step="20" value="200" oninput="updateAudioParams()" class="w-full">
                     </div>
                 </div>
 
@@ -555,7 +555,7 @@
             codecMode: '3g',
             rxVolume: 0.90,
             micGain: 1.00,
-            jitterBufferMs: 140,
+            jitterBufferMs: 200,
             txCompressor: true,
             rogerBeep: true,
             rogerTone: 'dtmf_motorola',
@@ -576,9 +576,9 @@
         ];
 
         const CODEC_CONFIGS = {
-            edge: { id: 1, shortTag: 'EDGE 24k', sampleRate: 6000, type: 'adpcm', batchSamples: 240 },
-            '3g': { id: 2, shortTag: '3G 32k',   sampleRate: 8000, type: 'adpcm', batchSamples: 320 },
-            hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 320 }
+            edge: { id: 1, shortTag: 'EDGE 24k', sampleRate: 6000, type: 'adpcm', batchSamples: 480 },
+            '3g': { id: 2, shortTag: '3G 32k',   sampleRate: 8000, type: 'adpcm', batchSamples: 640 },
+            hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 640 }
         };
 
         // Server Broker WSS yang sama persis dengan index.html
@@ -621,7 +621,7 @@
             settings: {
                 rxVolume: 0.90,
                 micGain: 1.25,
-                jitterBufferMs: 140,
+                jitterBufferMs: 200,
                 txCompressor: true,
                 rogerBeep: true,
                 rogerTone: 'dtmf_motorola',
@@ -974,7 +974,10 @@
 
                 state.settings.rxVolume = typeof parsed.rxVolume === 'number' ? Math.max(0, Math.min(1.5, parsed.rxVolume)) : DEFAULT_AUDIO_CONFIG.rxVolume;
                 state.settings.micGain = typeof parsed.micGain === 'number' ? Math.max(0.2, Math.min(2.2, parsed.micGain)) : DEFAULT_AUDIO_CONFIG.micGain;
-                state.settings.jitterBufferMs = typeof parsed.jitterBufferMs === 'number' ? Math.max(140, Math.min(600, parsed.jitterBufferMs)) : DEFAULT_AUDIO_CONFIG.jitterBufferMs;
+                // Replace the previous experimental 140 ms default with the safer buffer.
+                state.settings.jitterBufferMs = parsed.jitterBufferMs === 140
+                    ? DEFAULT_AUDIO_CONFIG.jitterBufferMs
+                    : (typeof parsed.jitterBufferMs === 'number' ? Math.max(140, Math.min(600, parsed.jitterBufferMs)) : DEFAULT_AUDIO_CONFIG.jitterBufferMs);
                 state.settings.txCompressor = typeof parsed.txCompressor === 'boolean' ? parsed.txCompressor : DEFAULT_AUDIO_CONFIG.txCompressor;
                 state.settings.rogerBeep = typeof parsed.rogerBeep === 'boolean' ? parsed.rogerBeep : DEFAULT_AUDIO_CONFIG.rogerBeep;
                 state.settings.rogerTone = typeof parsed.rogerTone === 'string' ? parsed.rogerTone : DEFAULT_AUDIO_CONFIG.rogerTone;
@@ -1406,7 +1409,7 @@
             txLimiter.connect(txAnalyser);
 
             if (!pcmProcessor && audioCtx.createScriptProcessor) {
-                pcmProcessor = audioCtx.createScriptProcessor(1024, 1, 1);
+                pcmProcessor = audioCtx.createScriptProcessor(2048, 1, 1);
                 const silentSink = audioCtx.createGain();
                 silentSink.gain.value = 0;
                 txLimiter.connect(pcmProcessor);
