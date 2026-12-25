@@ -108,7 +108,7 @@
                     PORTABLE USER HT &bull; SIMPLEX
                 </span>
                 <h1 class="text-xl font-extrabold tracking-wide text-white">RGR COMMUNITY</h1>
-                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Masukkan Username untuk bergabung ke saluran komunikasi</p>
+                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Server: ninux.my.id</p>
             </div>
 
             <!-- Panel Form Login Username -->
@@ -153,7 +153,7 @@
 
             <!-- Footer Info Layar Login -->
             <div class="text-center text-[10px] font-mono text-gray-500 pb-2">
-                <span>RGR COMMUNITY &bull; SIMPLEX PUSH-TO-TALK</span>
+                <span>RGR COMMUNITY &bull; NINUX.MY.ID</span>
             </div>
         </section>
 
@@ -181,7 +181,7 @@
                     </div>
                     <div class="min-w-0">
                         <h1 class="font-extrabold text-xs sm:text-sm tracking-wide text-white truncate">RGR COMMUNITY</h1>
-                        <p class="text-[10px] font-mono text-sky-400 truncate">HT SIMPLEX &bull; BERGANTIAN</p>
+                        <p class="text-[10px] font-mono text-sky-400 truncate">ninux.my.id &bull; SIMPLEX</p>
                     </div>
                 </div>
 
@@ -521,9 +521,12 @@
                     </div>
                 </div>
 
-                <!-- Kode Grup Jaringan (Sama dengan index.html) -->
+                <!-- Kode Grup Jaringan & Server Host -->
                 <div class="bg-chassis border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5">
-                    <span class="text-[10px] font-mono uppercase text-gray-400">Kode Grup Jaringan</span>
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-mono uppercase text-gray-400">Kode Grup Jaringan</span>
+                        <span id="active-broker-label" class="text-[9px] font-mono text-sky-400">ninux.my.id</span>
+                    </div>
                     <div class="flex items-center gap-2">
                         <input type="text" id="network-code-input" maxlength="24" value="RGR-COMMUNITY-01" class="flex-1 min-w-0 bg-panel border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-400 uppercase focus:outline-none focus:border-sky-500">
                         <button type="button" onclick="applyNetworkCode()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0">
@@ -581,10 +584,9 @@
             hd:   { id: 3, shortTag: '4G 64k',   sampleRate: 8000, type: 'ulaw',  batchSamples: 1600 }
         };
 
-        // Server Broker WSS yang sama persis dengan index.html
+        // Server Broker WSS Utama Tunggal: ninux.my.id
         const BROKER_ENDPOINTS = [
-            wss://ninux.my.id/mqtt
-            
+            'wss://ninux.my.id/mqtt'
         ];
 
         // Batas keamanan transmisi tunggal (Time-Out Timer / TOT) dan watchdog RX putus
@@ -2622,7 +2624,7 @@
         }
 
         // ==========================================
-        // 8. KONEKSI REAL-TIME & SINKRONISASI ROOM SERVER (SAMA DENGAN INDEX.HTML)
+        // 8. KONEKSI REAL-TIME & SINKRONISASI ROOM SERVER (rgr.ninux.my.id)
         // ==========================================
         function applyNetworkCode() {
             const input = document.getElementById('network-code-input');
@@ -2745,6 +2747,16 @@
                         handleRemoteSignalMessage(data);
                     } else if (data.type === 'ROOMS_SYNC' && data.networkCode === state.networkCode) {
                         applyIncomingRoomSync(data.rooms);
+                    } else if (data.type === 'PRESENCE' && data.uid !== myClientUid) {
+                        state.onlinePeers[data.uid] = {
+                            roomId: data.roomId,
+                            callerId: data.callerId,
+                            isAdmin: !!data.isAdmin,
+                            status: data.status || 'STANDBY',
+                            lastSeen: Date.now()
+                        };
+                        renderRoomDropdown();
+                        renderRoomPeersUi();
                     }
                 };
             } catch (e) {}
@@ -2773,6 +2785,11 @@
             }
 
             const brokerUrl = BROKER_ENDPOINTS[brokerIndex % BROKER_ENDPOINTS.length];
+            const brokerLabel = document.getElementById('active-broker-label');
+            if (brokerLabel) {
+                brokerLabel.textContent = brokerUrl.replace(/^wss:\/\//, '').replace(/\/mqtt$/, '');
+            }
+
             const baseTopic = getBaseTopic();
             const currentClient = mqtt.connect(brokerUrl, {
                 clientId: `rgr_u_${myClientUid}_${Date.now().toString(36)}`,
@@ -2832,7 +2849,8 @@
                     });
                 }
 
-                setFooterStatus(`Terhubung ke jaringan ${state.networkCode}`);
+                const hostName = brokerUrl.replace(/^wss:\/\//, '').replace(/\/mqtt$/, '');
+                setFooterStatus(`Online: ${hostName} (${state.networkCode})`);
             });
 
             currentClient.on('close', () => {
@@ -2913,13 +2931,17 @@
         }
 
         function publishPresence() {
-            publishMqttJson(`${getBaseTopic()}/presence/${myClientUid}`, {
+            const payload = {
                 uid: myClientUid,
                 roomId: state.activeRoomId,
                 callerId: state.callerId,
                 isAdmin: false,
                 status: state.isTxActive ? 'TX' : (state.isRxActive ? 'RX' : 'STANDBY')
-            });
+            };
+            publishMqttJson(`${getBaseTopic()}/presence/${myClientUid}`, payload);
+            if (radioChannel) {
+                radioChannel.postMessage({ type: 'PRESENCE', ...payload });
+            }
         }
 
         function scheduleGracefulRxEnd(callerId, rogerTone = undefined) {
