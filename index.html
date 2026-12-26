@@ -586,10 +586,10 @@
         ];
 
         // Batas keamanan transmisi tunggal (Time-Out Timer / TOT) dan watchdog RX putus
-        const SIMPLEX_MAX_TX_MS = 180000;     // Maksimal 180 detik bicara terus-menerus
+        const SIMPLEX_MAX_TX_MS = 120000;     // Maksimal 120 detik bicara terus-menerus
         const SIMPLEX_RX_TIMEOUT_MS = 4000;   // Otomatis buka kunci PTT jika pengirim hilang > 4 detik
         const PRESENCE_INTERVAL_MS = 4000;
-        const PRESENCE_TIMEOUT_MS = 12000;
+        const PRESENCE_TIMEOUT_MS = 6000;
 
         const myClientUid = 'u_' + Math.random().toString(36).substring(2, 10);
         const textEncoder = new TextEncoder();
