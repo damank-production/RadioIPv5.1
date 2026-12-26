@@ -174,14 +174,10 @@
             <!-- 1. HEADER TOP BAR -->
             <header class="px-3.5 py-2.5 bg-chassis/90 border-b border-gray-800 flex items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-md shadow-sky-500/20 shrink-0">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-                        </svg>
-                    </div>
+                    <img src="assets/rgr-portable-ht-logo.webp" alt="Logo Portable HT" class="w-8 h-8 rounded-xl object-cover shadow-md shadow-sky-500/20 shrink-0">
                     <div class="min-w-0">
                         <h1 class="font-extrabold text-xs sm:text-sm tracking-wide text-white truncate">RGR COMMUNITY</h1>
-                        <p class="text-[10px] font-mono text-sky-400 truncate">ninux.my.id &bull; SIMPLEX</p>
+                        <p class="text-[10px] font-mono text-sky-400 truncate">Portable HT &bull; SIMPLEX</p>
                     </div>
                 </div>
 
@@ -590,8 +586,10 @@
         ];
 
         // Batas keamanan transmisi tunggal (Time-Out Timer / TOT) dan watchdog RX putus
-        const SIMPLEX_MAX_TX_MS = 60000;      // Maksimal 60 detik bicara terus-menerus
+        const SIMPLEX_MAX_TX_MS = 180000;     // Maksimal 180 detik bicara terus-menerus
         const SIMPLEX_RX_TIMEOUT_MS = 4000;   // Otomatis buka kunci PTT jika pengirim hilang > 4 detik
+        const PRESENCE_INTERVAL_MS = 3000;
+        const PRESENCE_TIMEOUT_MS = 15000;
 
         const myClientUid = 'u_' + Math.random().toString(36).substring(2, 10);
         const textEncoder = new TextEncoder();
@@ -704,10 +702,14 @@
                 const now = Date.now();
                 let changed = false;
 
-                // 1. Bersihkan daftar peer yang sudah offline > 35 detik
+                // 1. Bersihkan daftar peer yang sudah tidak mengirim presence
                 Object.keys(state.onlinePeers).forEach(uid => {
-                    if (now - state.onlinePeers[uid].lastSeen > 35000) {
+                    if (now - state.onlinePeers[uid].lastSeen > PRESENCE_TIMEOUT_MS) {
+                        const peer = state.onlinePeers[uid];
                         delete state.onlinePeers[uid];
+                        if (peer.roomId === state.activeRoomId) {
+                            showToast(`${peer.callerId || 'UNIT-RGR'} keluar dari room ${getRoomName(peer.roomId)}`, 'info', 2000);
+                        }
                         changed = true;
                     }
                 });
@@ -794,6 +796,7 @@
             if (state.isTxLatched) resetPttLatchUi();
             clearTimeout(rxEndDelayTimeout);
             setIncomingRxState(false, null);
+            publishPresence('OFFLINE');
 
             if (brokerWatchdogTimer) {
                 clearTimeout(brokerWatchdogTimer);
@@ -804,7 +807,7 @@
                 presenceInterval = null;
             }
             if (mqttClient) {
-                try { mqttClient.end(true); } catch (e) {}
+                try { mqttClient.end(false); } catch (e) {}
                 mqttClient = null;
             }
             mqttConnected = false;
@@ -1119,7 +1122,7 @@
             }];
 
             Object.entries(state.onlinePeers).forEach(([uid, info]) => {
-                if (uid !== myClientUid && (now - info.lastSeen < 35000)) {
+                if (uid !== myClientUid && (now - info.lastSeen < PRESENCE_TIMEOUT_MS)) {
                     list.push({
                         uid,
                         callerId: info.callerId || 'UNIT-RGR',
@@ -2307,7 +2310,7 @@
             clearTimeout(txMaxDurationTimeout);
             txMaxDurationTimeout = setTimeout(() => {
                 if (state.isTxActive) {
-                    showToast('Batas waktu bicara 60 detik tercapai. Saluran dilepas.', 'info');
+                    showToast('Batas waktu bicara 180 detik tercapai. Saluran dilepas.', 'info');
                     if (state.isTxLatched) resetPttLatchUi();
                     stopTx();
                 }
@@ -2634,6 +2637,7 @@
             if (state.isTxActive) stopTx();
             if (state.isTxLatched) resetPttLatchUi();
             setIncomingRxState(false, null);
+            if (state.networkCode !== newCode) publishPresence('OFFLINE');
 
             state.networkCode = newCode;
             state.onlinePeers = {};
@@ -2748,15 +2752,9 @@
                     } else if (data.type === 'ROOMS_SYNC' && data.networkCode === state.networkCode) {
                         applyIncomingRoomSync(data.rooms);
                     } else if (data.type === 'PRESENCE' && data.uid !== myClientUid) {
-                        state.onlinePeers[data.uid] = {
-                            roomId: data.roomId,
-                            callerId: data.callerId,
-                            isAdmin: !!data.isAdmin,
-                            status: data.status || 'STANDBY',
-                            lastSeen: Date.now()
-                        };
-                        renderRoomDropdown();
-                        renderRoomPeersUi();
+                        if (!data.networkCode || data.networkCode === state.networkCode) {
+                            handlePresenceMessage(data);
+                        }
                     }
                 };
             } catch (e) {}
@@ -2768,7 +2766,7 @@
                 brokerWatchdogTimer = null;
             }
             if (mqttClient) {
-                try { mqttClient.end(true); } catch (e) {}
+                try { mqttClient.end(false); } catch (e) {}
                 mqttClient = null;
             }
             if (presenceInterval) {
@@ -2791,11 +2789,24 @@
             }
 
             const baseTopic = getBaseTopic();
+            const offlinePresence = {
+                uid: myClientUid,
+                roomId: state.activeRoomId,
+                callerId: state.callerId,
+                isAdmin: false,
+                status: 'OFFLINE'
+            };
             const currentClient = mqtt.connect(brokerUrl, {
                 clientId: `rgr_u_${myClientUid}_${Date.now().toString(36)}`,
                 clean: true,
                 connectTimeout: 6000,
-                reconnectPeriod: 0
+                reconnectPeriod: 0,
+                will: {
+                    topic: `${baseTopic}/presence/${myClientUid}`,
+                    payload: JSON.stringify(offlinePresence),
+                    qos: 1,
+                    retain: false
+                }
             });
             mqttClient = currentClient;
 
@@ -2834,7 +2845,7 @@
                 currentClient.subscribe(`${baseTopic}/presence/+`);
 
                 publishPresence();
-                presenceInterval = setInterval(publishPresence, 10000);
+                presenceInterval = setInterval(publishPresence, PRESENCE_INTERVAL_MS);
 
                 // Minta daftar room terbaru dari Konsol Administrator
                 publishMqttJson(`${baseTopic}/sync_req`, {
@@ -2901,23 +2912,7 @@
                         handleRemoteSignalMessage(msg);
                     } else if (topic.startsWith(`${baseTopic}/presence/`)) {
                         if (msg.uid && msg.uid !== myClientUid) {
-                            state.onlinePeers[msg.uid] = {
-                                roomId: msg.roomId,
-                                callerId: msg.callerId,
-                                isAdmin: !!msg.isAdmin,
-                                status: msg.status || 'STANDBY',
-                                lastSeen: Date.now()
-                            };
-
-                            if (msg.roomId === state.activeRoomId && msg.status === 'TX' && !state.isTxActive && !state.isRxActive) {
-                                setIncomingRxState(true, msg.callerId, msg.uid);
-                            } else if (state.activeSpeakerUid === msg.uid && (msg.status !== 'TX' || msg.roomId !== state.activeRoomId)) {
-                                scheduleGracefulRxEnd(msg.callerId);
-                            }
-
-                            renderRoomDropdown();
-                            renderRoomPeersUi();
-                            updatePttLockState();
+                            handlePresenceMessage(msg);
                         }
                     }
                 } catch (e) {}
@@ -2930,13 +2925,64 @@
             }
         }
 
-        function publishPresence() {
+        function getRoomName(roomId) {
+            return state.rooms.find(room => room.id === roomId)?.name || roomId || 'room';
+        }
+
+        function handlePresenceMessage(msg) {
+            if (!msg || !msg.uid || msg.uid === myClientUid) return;
+
+            const previous = state.onlinePeers[msg.uid];
+            const callerId = msg.callerId || previous?.callerId || 'UNIT-RGR';
+            if (msg.status === 'OFFLINE') {
+                if (!previous) return;
+                delete state.onlinePeers[msg.uid];
+                if (previous.roomId === state.activeRoomId) {
+                    showToast(`${callerId} keluar dari room ${getRoomName(previous.roomId)}`, 'info', 2000);
+                }
+                if (state.activeSpeakerUid === msg.uid) {
+                    scheduleGracefulRxEnd(callerId, null);
+                }
+            } else {
+                state.onlinePeers[msg.uid] = {
+                    roomId: msg.roomId,
+                    callerId,
+                    isAdmin: !!msg.isAdmin,
+                    status: msg.status || 'STANDBY',
+                    lastSeen: Date.now()
+                };
+
+                if (!previous && msg.roomId === state.activeRoomId) {
+                    showToast(`${callerId} bergabung ke room ${getRoomName(msg.roomId)}`, 'success', 2000);
+                } else if (previous && previous.roomId !== msg.roomId) {
+                    if (previous.roomId === state.activeRoomId) {
+                        showToast(`${callerId} keluar dari room ${getRoomName(previous.roomId)}`, 'info', 2000);
+                    }
+                    if (msg.roomId === state.activeRoomId) {
+                        showToast(`${callerId} bergabung ke room ${getRoomName(msg.roomId)}`, 'success', 2000);
+                    }
+                }
+
+                if (msg.roomId === state.activeRoomId && msg.status === 'TX' && !state.isTxActive && !state.isRxActive) {
+                    setIncomingRxState(true, callerId, msg.uid);
+                } else if (state.activeSpeakerUid === msg.uid && (msg.status !== 'TX' || msg.roomId !== state.activeRoomId)) {
+                    scheduleGracefulRxEnd(callerId);
+                }
+            }
+
+            renderRoomDropdown();
+            renderRoomPeersUi();
+            updatePttLockState();
+        }
+
+        function publishPresence(statusOverride = null) {
             const payload = {
                 uid: myClientUid,
                 roomId: state.activeRoomId,
                 callerId: state.callerId,
                 isAdmin: false,
-                status: state.isTxActive ? 'TX' : (state.isRxActive ? 'RX' : 'STANDBY')
+                status: statusOverride || (state.isTxActive ? 'TX' : (state.isRxActive ? 'RX' : 'STANDBY')),
+                networkCode: state.networkCode
             };
             publishMqttJson(`${getBaseTopic()}/presence/${myClientUid}`, payload);
             if (radioChannel) {
@@ -3056,7 +3102,7 @@
             if (el) el.textContent = text;
         }
 
-        function showToast(message, type = 'info') {
+        function showToast(message, type = 'info', durationMs = 2600) {
             const container = document.getElementById('toast-container');
             if (!container) return;
 
@@ -3075,7 +3121,7 @@
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateY(-6px)';
                 setTimeout(() => toast.remove(), 220);
-            }, 2600);
+            }, Math.max(0, durationMs - 220));
         }
 
         function escapeHtml(str) {
