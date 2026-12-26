@@ -108,7 +108,7 @@
                     PORTABLE USER HT &bull; SIMPLEX
                 </span>
                 <h1 class="text-xl font-extrabold tracking-wide text-white">RGR COMMUNITY</h1>
-                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Server: ninux.my.id</p>
+                <p id="auth-subtitle" class="text-xs text-gray-400 mt-1">Jalinan Komunikasi dan Informasi</p>
             </div>
 
             <!-- Panel Form Login Username -->
@@ -314,7 +314,7 @@
                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 002 2h1v-6H6a2 2 0 00-2 2v2zm16 0a2 2 0 01-2 2h-1v-6h1a2 2 0 012 2v2zM18 16v1a3 3 0 01-3 3h-2" />
                         </svg>
-                        <span id="btn-headset-label">MODE HEADSET OFF</span>
+                        <span id="btn-headset-label">MODE HEADSET</span>
                     </button>
                     <button type="button" id="btn-ptt-latch" onclick="togglePttLatch()" class="min-h-[44px] px-3 py-2 rounded-xl bg-chassis hover:bg-gray-800 border border-gray-800 flex items-center justify-center gap-2 text-xs font-semibold text-gray-200 transition">
                         <span id="latch-dot" class="w-2 h-2 rounded-full bg-gray-600 shrink-0"></span>
@@ -394,7 +394,7 @@
                             <span class="text-[10px] text-gray-500">Aktifkan PTT menggunakan tombol headset atau perangkat fisik</span>
                         </div>
                         <button type="button" id="drawer-headset-toggle" onclick="toggleHeadsetMode()" class="px-3 py-1.5 rounded-lg border border-gray-700 bg-panel text-gray-300 text-[11px] font-bold transition">
-                            MODE HEADSET OFF
+                            MODE HEADSET
                         </button>
                     </div>
                     <div class="pt-2 border-t border-gray-800/80 flex items-center gap-2">
@@ -589,7 +589,7 @@
         const SIMPLEX_MAX_TX_MS = 180000;     // Maksimal 180 detik bicara terus-menerus
         const SIMPLEX_RX_TIMEOUT_MS = 4000;   // Otomatis buka kunci PTT jika pengirim hilang > 4 detik
         const PRESENCE_INTERVAL_MS = 3000;
-        const PRESENCE_TIMEOUT_MS = 15000;
+        const PRESENCE_TIMEOUT_MS = 3000;
 
         const myClientUid = 'u_' + Math.random().toString(36).substring(2, 10);
         const textEncoder = new TextEncoder();
